@@ -1,12 +1,13 @@
 #!/bin/sh
 # 스키마 + RLS 정책 테스트.
 #
-#   sh supabase/tests/run.sh
+#   npm run test:sql        (또는  sh supabase/tests/run.sh)
 #
 # Supabase 를 띄우지 않고 **맨 Postgres** 위에서 돈다. Supabase 가 미리 만들어 두는
 # 것(auth 스키마, auth.uid(), anon/authenticated 롤)만 00_stub.sql 로 흉내낸다.
-# 정책이 실제로 막는지 안 막는지는 이렇게 사람 세 명을 흉내내 봐야 알 수 있다 —
-# 정책은 문법이 맞아도 뜻이 틀릴 수 있고, 틀리면 남의 기록이 보인다.
+#
+# 왜 이렇게까지 하는가: 정책은 문법이 맞아도 뜻이 틀릴 수 있고, 틀리면 남의 기록이
+# 보인다. 사람 넷(우리 셋 + 명단 밖 한 명)을 연기해 봐야만 알 수 있다.
 #
 # Storage 정책(0002)은 storage 스키마가 있어야 해서 여기서 안 돈다.
 set -e
@@ -18,17 +19,29 @@ PORT=${PGPORT_TEST:-55432}
 SOCK=$DATA/sock
 PSQL="psql -U postgres -h $SOCK -p $PORT -v ON_ERROR_STOP=1 -q"
 
-# root 로 돌면 postgres 는 서버를 안 띄운다. 그때만 su 로 내려간다.
-if [ "$(id -u)" = 0 ]; then AS="su postgres -c"; else AS="sh -c"; fi
+# root 로 돌면 postgres 는 서버를 안 띄운다. 그때만 su 로 내려가고,
+# postgres 유저가 DATA 까지 내려올 수 있도록 상위 디렉터리 통과 권한을 연다.
+if [ "$(id -u)" = 0 ]; then
+  AS="su postgres -c"
+  mkdir -p "$DATA"
+  chown postgres:postgres "$DATA"
+  # postgres 유저가 DATA 까지 내려올 수 있도록 상위 디렉터리 통과 권한을 연다
+  p=$(dirname "$DATA")
+  while [ "$p" != "/" ] && [ "$p" != "." ]; do chmod o+x "$p" 2>/dev/null || true; p=$(dirname "$p"); done
+else
+  AS="sh -c"
+fi
 
 if [ ! -f "$DATA/pgdata/PG_VERSION" ]; then
-  rm -rf "$DATA"; mkdir -p "$DATA/pgdata" "$SOCK"
-  [ "$(id -u)" = 0 ] && chown -R postgres:postgres "$DATA"
+  rm -rf "$DATA/pgdata" "$SOCK"; mkdir -p "$DATA/pgdata" "$SOCK"
+  [ "$(id -u)" = 0 ] && chown postgres:postgres "$DATA/pgdata" "$SOCK"
+  chmod 700 "$DATA/pgdata"
   $AS "$PGBIN/initdb -D $DATA/pgdata -U postgres -A trust" >/dev/null
 fi
 $AS "$PGBIN/pg_ctl -D $DATA/pgdata -o '-k $SOCK -p $PORT -c listen_addresses=' -l $DATA/pg.log -w start" \
   >/dev/null 2>&1 || true
 
+# 롤은 데이터베이스 바깥에 살아서 drop database 만으로는 안 지워진다
 for db in mysd_test postgres; do
   psql -U postgres -h "$SOCK" -p "$PORT" -d $db -q \
     -c 'drop owned by anon, authenticated, service_role cascade' 2>/dev/null || true
@@ -45,4 +58,4 @@ out=$(psql -U postgres -h "$SOCK" -p "$PORT" -d mysd_test -f "$ROOT/supabase/tes
   exit 1
 }
 echo "$out" | sed -E 's|^psql:[^ ]+ ||; s|^NOTICE:  ||' | grep -E 'PASS|FAIL|전부 통과'
-echo "통과 $(echo "$out" | grep -c PASS)건"
+echo "통과 $(echo "$out" | grep -c 'PASS')건"
