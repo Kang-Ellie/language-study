@@ -66,15 +66,18 @@ Build Command `npm run build`, Output Directory `dist` 가 자동으로 잡힌�
 
 **SQL Editor** 에서 순서대로 붙여 넣고 실행한다. 순서가 바뀌면 안 된다.
 
-1. `supabase/migrations/0001_init.sql` — 테이블 8개, RLS 정책, 인증 판정 뷰, 가입 RPC
+1. `supabase/migrations/0001_init.sql` — 테이블 8개, RLS 정책, 인증 판정 뷰
 2. `supabase/migrations/0002_storage.sql` — 녹음·사진 버킷(`study-media`, 비공개, 20MB)
+3. `supabase/migrations/0003_identity.sql` — 신분/로그인 분리, 아이디·PIN 로그인
 
 `supabase` CLI 를 쓴다면 `supabase db push` 한 번으로 끝난다.
 
+`0003` 은 **`profile` 이 비어 있어야** 돈다. 사람이 들어온 뒤에 올리면 스스로 멈춘다.
+
 ### 2-3. 익명 로그인 켜기
 
-**Authentication → Providers → Anonymous sign-ins** 를 켠다.
-(메뉴 이름은 가끔 바뀐다. Providers 목록에서 Anonymous 를 찾으면 된다.)
+**Authentication → Sign In / Providers → Anonymous sign-ins** 를 켠다.
+(메뉴 이름은 가끔 바뀐다. 목록에서 Anonymous 를 찾으면 된다.)
 
 가입코드 방식이 이것 위에서 돈다 — 이메일 없이 `auth.users` 행을 만들고,
 그 위에 `profile` 행으로 명단을 관리하는 구조다.
@@ -91,20 +94,26 @@ Build Command `npm run build`, Output Directory `dist` 가 자동으로 잡힌�
    select id, created_at from auth.users order by created_at desc limit 5;
    ```
 
-3. 가입코드를 정하고 나를 방장으로 넣는다:
+3. 초대 코드를 정하고 나를 방장으로 넣는다:
 
    ```sql
    update public.study_group set signup_code = 'STUDY3';
 
-   insert into public.profile (user_id, group_id, display_name, is_admin)
-   values ('<위에서 복사한 uid>', (select id from public.study_group), '엘리', true);
+   insert into public.profile
+     (auth_user_id, group_id, login_id, display_name, is_admin, secret_salt, secret_hash)
+   values
+     ('<위에서 복사한 uid>', (select id from public.study_group),
+      'ellie', '엘리', true,
+      'bootstrap-salt', app.secret_digest('bootstrap-secret'));
    ```
 
-4. 나머지 두 명이 앱에서 가입코드 + 이름으로 들어온다
-5. 셋 다 들어오면 **가입을 닫는다**:
+   비밀번호 두 칸은 자리만 채우는 값이다. 앱이 붙은 뒤 방장 화면에서 바로 바꾼다.
+
+4. 나머지 두 명이 앱에서 **초대 코드 + 아이디 + 표시 이름 + PIN** 으로 들어온다
+5. 셋 다 들어오면 **가입을 닫는다** (방장 화면의 버튼으로도 된다):
 
    ```sql
-   update public.study_group set signup_code = null;
+   select public.admin_set_invite_code(null);
    ```
 
 ### 2-5. 앱에 넣을 값
@@ -142,23 +151,29 @@ Supabase 프로젝트를 만들어 두어도, 코드를 붙이기 전까지 앱�
 
 남은 작업은 [`REDESIGN.md`](REDESIGN.md) 의 작업 순서 기준으로:
 
-- **3. 가입 화면** — 지금 앱은 *이름 + 4자리 PIN* 인데 스키마는 *가입코드 + 익명 로그인* 을 전제한다. **둘 중 하나로 정해야 한다** (아래 참고)
+- **3. 가입·로그인 화면** — 서버 쪽은 끝났다(`0003`). 앱이 그 RPC 를 부르도록 바꾸는 일이 남았다
 - **4. 동기화 계층** — 서버가 정본, 로컬은 오프라인 캐시
 - **7. 녹음·사진을 Storage 로** — 지금은 IndexedDB 에 있어서 기기를 벗어나지 못한다
 
-### 인증 모델을 정해야 한다
+### 인증 모델 — 정해졌다
 
-| | 가입코드 + 익명 로그인 (스키마가 전제하는 것) | 이름 + PIN (지금 앱 화면) |
-|---|---|---|
-| 비밀번호 보관 | Supabase Auth 가 처리. 앱은 아예 안 만진다 | 직접 해시해서 서버에 저장 |
-| "PIN 을 서버에 해시로" 요구사항 | 자동으로 충족 | 직접 구현해야 함 |
-| 기기를 바꾸면 | 다시 가입코드로 들어옴 | PIN 으로 바로 |
-| 작업량 | 적음 — 스키마가 이미 그렇게 생겼다 | 많음 |
+**초대 코드(최초 1회) + 아이디 + 표시 이름 + PIN(4자리 이상).**
+`0003` 이 이 구조를 담고 있고, 테스트 116건이 지킨다.
 
-스키마·테스트가 전부 앞쪽으로 맞춰져 있어서 **가입코드 쪽이 훨씬 적게 든다.**
-PIN 화면이 마음에 들면, 가입은 코드로 하고 이후 재진입만 PIN 으로 잠그는 절충도 된다.
+```
+profile.id            영구 신분. 기록·녹음·숙련도가 전부 여기 매달린다
+profile.auth_user_id  지금 쓰는 로그인 수단. 기기를 바꾸면 이 칸만 갈아끼운다
+profile.login_id      로그인 식별자. 중복 불가
+profile.display_name  화면에 뜨는 이름. 동명이인 허용
+```
 
----
+- 최초 가입 때만 공통 초대 코드를 확인한다 — 외부인 차단
+- 기기·브라우저가 바뀌어도 아이디 + PIN 으로 기록과 녹음을 되찾는다
+- PIN 평문은 기기 밖으로 나가지 않는다. 클라이언트가 PBKDF2(20만 회)로 늘린 값만
+  보내고 서버는 그것을 다시 해시해서 저장한다
+- 연속 5회 틀리면 5분 잠근다
+- 방장 화면에 `멤버 초기화`(1회용 코드 발급)와 `초대 코드 변경`
+- 나중에 카카오·구글을 붙여도 `auth_user_id` 한 칸만 갈아끼우면 기록이 그대로 따라온다
 
 ## 알아 둘 것
 

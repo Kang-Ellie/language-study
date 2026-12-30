@@ -50,12 +50,22 @@ $PSQL -d postgres \
   -c 'drop database if exists mysd_test' -c 'create database mysd_test' \
   -c 'drop role if exists anon' -c 'drop role if exists authenticated' -c 'drop role if exists service_role'
 
-$PSQL -d mysd_test -f "$ROOT/supabase/tests/00_stub.sql"
-$PSQL -d mysd_test -f "$ROOT/supabase/migrations/0001_init.sql"
+# 파일마다 DB 를 새로 만든다. 한 DB 를 돌려 쓰면 앞 파일이 남긴 행 때문에
+# 뒤 파일의 개수 단언이 흔들리고, 그걸 맞추려고 테스트가 서로를 알게 된다.
+pass=0
+for f in 10_rls 20_identity; do
+  $PSQL -d postgres -c 'drop database if exists mysd_test' -c 'create database mysd_test'
+  $PSQL -d mysd_test -f "$ROOT/supabase/tests/00_stub.sql"
+  $PSQL -d mysd_test -f "$ROOT/supabase/migrations/0001_init.sql"
+  # 0002(storage)는 storage 스키마가 있어야 해서 건너뛴다. 0003 은 그 사실을 알고
+  # storage 정책 부분만 스스로 건너뛴다.
+  $PSQL -d mysd_test -f "$ROOT/supabase/migrations/0003_identity.sql"
 
-out=$(psql -U postgres -h "$SOCK" -p "$PORT" -d mysd_test -f "$ROOT/supabase/tests/10_rls.sql" 2>&1) || {
-  echo "$out" | sed -E 's|^psql:[^ ]+ ||; s|^NOTICE:  ||' | grep -E 'PASS|FAIL|ERROR'
-  exit 1
-}
-echo "$out" | sed -E 's|^psql:[^ ]+ ||; s|^NOTICE:  ||' | grep -E 'PASS|FAIL|전부 통과'
-echo "통과 $(echo "$out" | grep -c 'PASS')건"
+  out=$(psql -U postgres -h "$SOCK" -p "$PORT" -d mysd_test -f "$ROOT/supabase/tests/$f.sql" 2>&1) || {
+    echo "$out" | sed -E 's|^psql:[^ ]+ ||; s|^NOTICE:  ||' | grep -E 'PASS|FAIL|ERROR'
+    exit 1
+  }
+  echo "$out" | sed -E 's|^psql:[^ ]+ ||; s|^NOTICE:  ||' | grep -E 'PASS|FAIL|전부 통과'
+  pass=$((pass + $(echo "$out" | grep -c 'PASS')))
+done
+echo "통과 ${pass}건"
