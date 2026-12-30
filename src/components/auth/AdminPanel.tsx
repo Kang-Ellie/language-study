@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { backend } from '../../lib/remote/client'
+import RemoteAdminPanel from './RemoteAdminPanel'
 import { checkAdminPassword, loadMembers, resetMemberPin, signOut, type Member } from '../../lib/auth'
 
 interface Props {
@@ -8,8 +10,14 @@ interface Props {
   toast: (m: string) => void
 }
 
-/** 프로필 · 방장 모드. 과제 등록 버튼은 여기서 방장 모드를 켜야 나타난다. */
-export default function AdminPanel({ viewer, onAdmin, onSignOut, toast }: Props) {
+/** 서버가 붙어 있으면 서버 화면으로, 아니면 이 기기 안에서. (LoginGate 와 같은 분기) */
+export default function AdminPanel(props: Props) {
+  if (backend) return <RemoteAdminPanel backend={backend} {...props} />
+  return <LocalAdminPanel {...props} />
+}
+
+/** 서버가 없을 때. 방장 모드는 이 기기에 둔 비밀번호로 연다. */
+function LocalAdminPanel({ viewer, onAdmin, onSignOut, toast }: Props) {
   const [pw, setPw] = useState('')
   const [busy, setBusy] = useState(false)
   const [resetFor, setResetFor] = useState<Member | null>(null)

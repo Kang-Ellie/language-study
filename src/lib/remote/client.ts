@@ -36,6 +36,13 @@ export interface RemoteBackend {
   /** 지금 세션의 auth user id. 없으면 null */
   authUserId(): Promise<string | null>
   rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T>
+  /**
+   * 테이블 읽기. **칸 이름을 반드시 적는다** — `*` 는 쓰지 않는다.
+   *
+   * profile 의 secret_hash·secret_salt·reset_hash 는 컬럼 권한으로 막혀 있어서
+   * `*` 를 보내면 통째로 "permission denied" 가 난다. 막아 둔 게 동작하는 증거다.
+   */
+  list<T>(table: string, columns: string): Promise<T[]>
   signOut(): Promise<void>
 }
 
@@ -66,6 +73,11 @@ export function backendOf(client: SupabaseClient): RemoteBackend {
       const { data, error } = await client.rpc(fn, args)
       if (error) throw new RpcError(error.message, error.code)
       return data as T
+    },
+    async list<T>(table: string, columns: string): Promise<T[]> {
+      const { data, error } = await client.from(table).select(columns)
+      if (error) throw new RpcError(error.message, error.code)
+      return (data ?? []) as T[]
     },
     async signOut() {
       await client.auth.signOut()

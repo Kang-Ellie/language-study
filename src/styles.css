@@ -2986,3 +2986,55 @@ h3 {
   accent-color: var(--seal);
   cursor: pointer;
 }
+
+/* ── 방장 화면: 일회용 코드 ────────────────────────────── */
+
+/* 멤버를 초기화하면 여기에 코드가 뜬다. 카드 안의 카드라서 바탕을 한 겹 낮춘다. */
+.code-box {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.code-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0 6px;
+}
+
+/* 코드는 읽어서 받아적는 물건이다 — 0 과 O 가 헷갈리지 않게 고정폭으로,
+   자간을 벌려서. (서버가 0·O·1·I 를 빼고 만들지만 눈으로도 구분되게 둔다) */
+.code-chip {
+  flex: 1;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  text-align: center;
+  padding: 10px 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink-1);
+  user-select: all;
+}
+
+.code-chip.inline {
+  display: inline;
+  flex: none;
+  padding: 1px 5px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  border-radius: 4px;
+}
+
+/* 이름 밑의 아이디. 동명이인이 생겼을 때 구분하는 단서라 늘 보인다. */
+.member-id {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-weight: 400;
+}

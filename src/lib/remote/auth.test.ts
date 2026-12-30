@@ -7,6 +7,8 @@ import {
   currentProfile,
   signIn,
   signUp,
+  roster,
+  inviteCode,
   type RemoteProfile,
 } from './auth'
 
@@ -40,6 +42,19 @@ function fakeServer(opts: { inviteCode?: string } = {}) {
     async signOut() {
       session = null
       bound = null
+    },
+    async list<T>(table: string, columns: string): Promise<T[]> {
+      calls.push({ fn: `list:${table}`, args: { columns } })
+      // 컬럼 권한 흉내 — 비밀 칸을 달라고 하면 통째로 거부된다
+      if (/secret_hash|secret_salt|reset_hash|\*/.test(columns)) {
+        throw new RpcError('permission denied for table profile', '42501')
+      }
+      if (table === 'study_group') return [{ signup_code: opts.inviteCode ?? null }] as T[]
+      if (table === 'profile') {
+        if (!bound) throw new RpcError('permission denied', '42501')
+        return [...rows.values()].map((r) => r.profile) as T[]
+      }
+      return [] as T[]
     },
     async rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
       calls.push({ fn, args })
@@ -298,6 +313,9 @@ describe('서버가 죽어도 앱은 안 죽는다', () => {
       async rpc<T>(): Promise<T> {
         throw new Error('unreachable')
       },
+      async list<T>(): Promise<T[]> {
+        throw new Error('unreachable')
+      },
       async signOut() {},
     }
     const r = await signIn(be, 'sujin', '1234')
@@ -318,6 +336,9 @@ describe('오류 문구', () => {
       async rpc<T>(): Promise<T> {
         throw new Error('unreachable')
       },
+      async list<T>(): Promise<T[]> {
+        throw new Error('unreachable')
+      },
       async signOut() {},
     }
     const r = await signIn(be, 'sujin', '1234')
@@ -333,5 +354,46 @@ describe('오류 문구', () => {
     const r = await signUp(s.be, { inviteCode: 'NOPE', loginId: 'x1', displayName: 'A', secret: '1234' })
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.message).toBe('초대 코드가 맞지 않아요')
+  })
+})
+
+describe('명단', () => {
+  it('서버에서 셋 다 읽어 온다 — 방장이 먼저, 그다음 가입 순', async () => {
+    const s = fakeServer()
+    await signUp(s.be, { inviteCode: 'x', loginId: 'ellie', displayName: '엘리', secret: '1111' })
+    await signUp(s.be, { inviteCode: 'x', loginId: 'sujin', displayName: '수진', secret: '2222' })
+    await signUp(s.be, { inviteCode: 'x', loginId: 'mina', displayName: '민아', secret: '3333' })
+
+    const r = await roster(s.be)
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.members.map((m) => m.login_id)).toEqual(['ellie', 'sujin', 'mina'])
+      expect(r.members[0].is_admin).toBe(true)
+    }
+  })
+
+  it('★ 비밀 칸은 아예 달라고 하지 않는다', async () => {
+    const s = fakeServer()
+    await signUp(s.be, { inviteCode: 'x', loginId: 'ellie', displayName: '엘리', secret: '1111' })
+    const r = await roster(s.be)
+    expect(r.ok).toBe(true) // 비밀 칸을 요청했다면 가짜 서버가 42501 로 거부했을 것이다
+
+    const asked = s.calls.filter((c) => c.fn === 'list:profile')
+    expect(asked).toHaveLength(1)
+    expect(String(asked[0].args.columns)).not.toMatch(/secret|reset_hash|\*/)
+  })
+
+  it('지금 초대 코드를 읽는다', async () => {
+    const s = fakeServer({ inviteCode: 'STUDY3' })
+    const r = await inviteCode(s.be)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.code).toBe('STUDY3')
+  })
+
+  it('가입이 닫혀 있으면 null', async () => {
+    const s = fakeServer()
+    const r = await inviteCode(s.be)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.code).toBeNull()
   })
 })

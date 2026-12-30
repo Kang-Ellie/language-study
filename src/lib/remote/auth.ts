@@ -237,3 +237,35 @@ export async function adminSetAdmin(
     return { ok: true, profile }
   })
 }
+
+// ── 명단 ────────────────────────────────────────────────
+
+/** profile 에서 읽어도 되는 칸. 비밀 칸은 컬럼 권한으로 막혀 있다 */
+const ROSTER_COLUMNS = 'id, login_id, display_name, level, is_admin, joined_at, last_seen_at'
+
+/**
+ * 같은 방 사람들. RLS 가 같은 방만 보여 준다.
+ *
+ * 로컬 캐시가 아니라 서버에서 읽는 이유: 캐시에는 **이 기기에서 로그인한 사람만**
+ * 들어 있다. 방장 화면에서 그걸 명단이라고 보여 주면 혼자만 나온다.
+ */
+export async function roster(be: RemoteBackend): Promise<Result<{ members: RemoteProfile[] }>> {
+  return guard(async () => {
+    await be.ensureSession()
+    const rows = await be.list<RemoteProfile>('profile', ROSTER_COLUMNS)
+    const members = [...rows].sort((a, b) => {
+      if (a.is_admin !== b.is_admin) return a.is_admin ? -1 : 1
+      return a.joined_at.localeCompare(b.joined_at)
+    })
+    return { ok: true as const, members }
+  })
+}
+
+/** 지금 받고 있는 초대 코드. 가입이 닫혀 있으면 null */
+export async function inviteCode(be: RemoteBackend): Promise<Result<{ code: string | null }>> {
+  return guard(async () => {
+    await be.ensureSession()
+    const rows = await be.list<{ signup_code: string | null }>('study_group', 'signup_code')
+    return { ok: true as const, code: rows[0]?.signup_code ?? null }
+  })
+}
