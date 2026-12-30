@@ -248,3 +248,29 @@ select pg_temp.ok('로그인 응답에 해시가 섞여 나오지 않는다',
   not (public.sign_in('minho', 'derived-min')::text like '%secret%'));
 
 \echo '── 전부 통과 ──'
+
+-- ── 첫 멤버가 방장이 된다 (0004) ───────────────────────────────────────
+--
+-- 손 부트스트랩을 없앤 변경이라, 실제로 그렇게 되는지와 **두 번째 사람은
+-- 방장이 되지 않는지**를 같이 확인한다. 후자가 깨지면 전원이 방장이 된다.
+
+reset role;
+delete from public.profile;            -- 명단을 비우고 처음부터
+update public.study_group set signup_code = 'FRESH1';
+
+select pg_temp.be(:'PHONE');
+select pg_temp.ok('명단이 비어 있으면 첫 가입자가 방장이 된다',
+  (public.sign_up('FRESH1', 'first', '첫사람', 'salt-f', 'derived-f')->>'is_admin')::boolean);
+
+select pg_temp.be(:'MIN');
+select pg_temp.ok('두 번째 사람은 방장이 아니다',
+  (public.sign_up('FRESH1', 'second', '둘째', 'salt-s', 'derived-s')->>'is_admin')::boolean is false);
+
+select pg_temp.be(:'PHONE');
+select pg_temp.ok('첫 사람은 실제로 방장 일을 할 수 있다',
+  public.admin_set_invite_code('DONE') = 'DONE');
+select pg_temp.be(:'MIN');
+select pg_temp.must_fail('둘째는 방장 일을 못 한다',
+  $$ select public.admin_set_invite_code('NOPE') $$);
+
+\echo '── 0004 통과 ──'

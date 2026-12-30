@@ -60,6 +60,7 @@ for f in 10_rls 20_identity; do
   # 0002(storage)는 storage 스키마가 있어야 해서 건너뛴다. 0003 은 그 사실을 알고
   # storage 정책 부분만 스스로 건너뛴다.
   $PSQL -d mysd_test -f "$ROOT/supabase/migrations/0003_identity.sql"
+  $PSQL -d mysd_test -f "$ROOT/supabase/migrations/0004_first_member_is_admin.sql"
 
   out=$(psql -U postgres -h "$SOCK" -p "$PORT" -d mysd_test -f "$ROOT/supabase/tests/$f.sql" 2>&1) || {
     echo "$out" | sed -E 's|^psql:[^ ]+ ||; s|^NOTICE:  ||' | grep -E 'PASS|FAIL|ERROR'

@@ -7,6 +7,7 @@
 migrations/0001_init.sql      테이블 · RLS 정책 · 인증 판정 뷰
 migrations/0002_storage.sql   녹음/사진 버킷과 접근 정책
 migrations/0003_identity.sql  신분과 로그인 수단 분리 · 아이디/PIN 로그인
+migrations/0004_...sql        첫 멤버를 방장으로 — 손 부트스트랩을 없앤다
 tests/run.sh                  맨 Postgres 위에서 정책을 실제로 두들겨 본다
 ```
 
@@ -52,25 +53,18 @@ Supabase 대시보드 → SQL Editor 에 `0001` → `0002` → `0003` 순서로 
 
 `0003` 은 **`profile` 이 비어 있어야** 돈다. 사람이 들어온 뒤에 올리면 스스로 멈춘다.
 
-올린 뒤 **첫 방장은 손으로 한 번 넣어야 한다.** 방장이 아직 없어서 정책으로는
-아무도 못 들어간다. 익명 로그인으로 앱에 한 번 접속해 `auth.users` 에 행을 만든
-다음, SQL Editor 에서:
+올린 뒤 **초대 코드만 한 줄 넣으면 된다.** 아직 방장이 없어서 `admin_set_invite_code()`
+를 부를 수 있는 사람이 없으므로, 이 한 번은 SQL Editor 에서 한다.
 
 ```sql
 update public.study_group set signup_code = 'STUDY3';   -- 셋이 쓸 초대 코드
-
-insert into public.profile
-  (auth_user_id, group_id, login_id, display_name, is_admin, secret_salt, secret_hash)
-values
-  ('<내 auth uid>', (select id from public.study_group),
-   'ellie', '엘리', true,
-   -- 앱에서 한 번 가입해 보고 그때 쓰인 값을 넣는 게 제일 쉽다. 손으로 넣을
-   -- 거라면 아래 두 값을 아무 문자열로 두고, 바로 방장 화면에서 비밀번호를 바꾼다.
-   'bootstrap-salt', app.secret_digest('bootstrap-secret'));
 ```
 
-나머지 두 명은 앱에서 **초대 코드 + 아이디 + 표시 이름 + PIN** 으로 들어온다.
-다 들어오면 코드를 지워 가입을 닫는다 — 방장 화면의 버튼으로도 되고, SQL 로도 된다.
+그다음 앱을 열고 평소처럼 가입하면 된다. **명단이 비어 있을 때 들어온 사람이
+방장이 된다**(`0004`). 그러니 코드를 심은 사람이 제일 먼저 들어오면 된다.
+
+나머지 두 명은 같은 초대 코드로 들어온다. 다 들어오면 방장 화면에서 가입을
+닫는다 — SQL 로도 된다.
 
 ```sql
 select public.admin_set_invite_code(null);

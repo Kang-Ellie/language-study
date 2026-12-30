@@ -69,6 +69,7 @@ Build Command `npm run build`, Output Directory `dist` 가 자동으로 잡힌�
 1. `supabase/migrations/0001_init.sql` — 테이블 8개, RLS 정책, 인증 판정 뷰
 2. `supabase/migrations/0002_storage.sql` — 녹음·사진 버킷(`study-media`, 비공개, 20MB)
 3. `supabase/migrations/0003_identity.sql` — 신분/로그인 분리, 아이디·PIN 로그인
+4. `supabase/migrations/0004_first_member_is_admin.sql` — 첫 가입자를 방장으로
 
 `supabase` CLI 를 쓴다면 `supabase db push` 한 번으로 끝난다.
 
@@ -82,39 +83,23 @@ Build Command `npm run build`, Output Directory `dist` 가 자동으로 잡힌�
 가입코드 방식이 이것 위에서 돈다 — 이메일 없이 `auth.users` 행을 만들고,
 그 위에 `profile` 행으로 명단을 관리하는 구조다.
 
-### 2-4. 첫 방장 심기
+### 2-4. 초대 코드 심기
 
-**올린 직후에는 아무도 못 들어간다.** 관리자가 없어서 정책이 전부 막는다.
-한 번은 손으로 넣어야 한다.
+**올린 직후에는 아무도 못 들어간다.** 초대 코드가 없으면 가입이 닫혀 있다.
+방장이 아직 없어 버튼으로는 못 바꾸니, 이 한 번만 SQL Editor 에서 한다.
 
-1. 앱에서 익명 로그인으로 한 번 접속해 `auth.users` 에 행을 만든다
-2. SQL Editor 에서 내 uid 를 찾는다:
+```sql
+update public.study_group set signup_code = 'STUDY3';
+```
 
-   ```sql
-   select id, created_at from auth.users order by created_at desc limit 5;
-   ```
+그다음 앱을 열고 **평소처럼 가입하면 된다.** 명단이 비어 있을 때 들어온 사람이
+방장이 된다. 그러니 코드를 심은 사람이 제일 먼저 들어오면 끝이다.
 
-3. 초대 코드를 정하고 나를 방장으로 넣는다:
+셋 다 들어오면 가입을 닫는다 (방장 화면의 버튼으로도 된다):
 
-   ```sql
-   update public.study_group set signup_code = 'STUDY3';
-
-   insert into public.profile
-     (auth_user_id, group_id, login_id, display_name, is_admin, secret_salt, secret_hash)
-   values
-     ('<위에서 복사한 uid>', (select id from public.study_group),
-      'ellie', '엘리', true,
-      'bootstrap-salt', app.secret_digest('bootstrap-secret'));
-   ```
-
-   비밀번호 두 칸은 자리만 채우는 값이다. 앱이 붙은 뒤 방장 화면에서 바로 바꾼다.
-
-4. 나머지 두 명이 앱에서 **초대 코드 + 아이디 + 표시 이름 + PIN** 으로 들어온다
-5. 셋 다 들어오면 **가입을 닫는다** (방장 화면의 버튼으로도 된다):
-
-   ```sql
-   select public.admin_set_invite_code(null);
-   ```
+```sql
+select public.admin_set_invite_code(null);
+```
 
 ### 2-5. 앱에 넣을 값
 
