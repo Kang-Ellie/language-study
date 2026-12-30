@@ -1,219 +1,371 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { LessonResult, Lesson, Unit } from './types'
-import {
-  loadState,
-  saveState,
-  recordStudy,
-  recordChapterQuiz,
-  toggleChapterDone,
-  isChapterDone,
-  MAX_HEARTS,
-  type AppState,
-} from './lib/storage'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { LessonResult, Unit } from './types'
+import { loadState, recordStudy, saveState, today, type AppState } from './lib/storage'
 import type { MigrationReport } from './lib/migrate'
 import { defaultRequest, type QuizRequest } from './lib/quiz'
 import { booksOfLang, getAllBooks } from './lib/books'
-import Shelf from './components/Shelf'
+import { currentMember, loadMembers, loadSession, saveSession } from './lib/auth'
+import { ACTIVE_LANG, loadReadingBooks, type DropWord, type StudyKind } from './lib/study'
+import LoginGate from './components/auth/LoginGate'
+import AdminPanel from './components/auth/AdminPanel'
+import { StudySwitcher, TabBar, TopBar, type Tab } from './components/shell/Chrome'
+import WordToday from './components/word/WordToday'
+import DropEditor from './components/word/DropEditor'
+import ReadingToday from './components/reading/ReadingToday'
+import AssignEditor from './components/reading/AssignEditor'
+import BooksTab from './components/tabs/BooksTab'
+import LogTab from './components/tabs/LogTab'
 import BookPage from './components/BookPage'
 import ChapterPage from './components/ChapterPage'
 import LessonScreen from './components/LessonScreen'
 import Complete from './components/Complete'
-import Profile from './components/Profile'
-import Editor from './components/Editor'
 
-// 화면 참조는 배열 인덱스가 아니라 id다 — 챕터를 끼워 넣거나 순서를 바꿔도 어긋나지 않는다.
-type View =
-  | { name: 'shelf' }
+/** 탭 위에 겹쳐 뜨는 화면들. 탭 자체는 따로 들고 있다. */
+type Overlay =
+  | null
+  | { name: 'dropEdit' }
+  | { name: 'assignEdit'; bookId: string }
+  | { name: 'profile' }
   | { name: 'book'; bookId: string }
   | { name: 'chapter'; bookId: string; chapterId: string }
-  | { name: 'edit'; bookId?: string } // bookId 없으면 새 책
-  // 퀴즈는 범위(request)와 함께 두 가지를 따로 들고 다닌다.
-  //   from*      끝난 뒤 돌아갈 화면 (소단원 퀴즈를 챕터에서 시작했으면 챕터로 돌아가야 한다)
-  //   markChapterId  완료 표시를 켤 챕터 — '이 챕터' 범위일 때만.
-  //                  교재 전체 퀴즈가 챕터를 완료로 만들면 안 된다.
-  | { name: 'lesson'; request: QuizRequest; fromBookId?: string; fromChapterId?: string; markChapterId?: string }
-  | { name: 'done'; result: LessonResult; fromBookId?: string; fromChapterId?: string }
-  | { name: 'profile' }
-
-/** 책과 챕터를 id로 찾는다. 못 찾으면 undefined */
-function locate(books: Unit[], bookId: string, chapterId?: string): { book?: Unit; chapter?: Lesson } {
-  const book = books.find((u) => u.id === bookId)
-  if (!book) return {}
-  if (chapterId === undefined) return { book }
-  return { book, chapter: book.lessons.find((l) => l.id === chapterId) }
-}
+  | { name: 'quiz'; request: QuizRequest; backTo: Overlay; extraBook?: Unit }
+  | { name: 'done'; result: LessonResult; backTo: Overlay }
 
 export default function App({ report }: { report?: MigrationReport }) {
   const [state, setState] = useState<AppState>(loadState)
-  const [view, setView] = useState<View>({ name: 'shelf' })
-  const [bookVer, setBookVer] = useState(0) // 책 편집 후 새로고침용
-  // 학습 기록은 localStorage에 있어 리액트가 변경을 모른다 — 챕터를 떠날 때 세어 준다
-  const [logVer, setLogVer] = useState(0)
+  const [session, setSession] = useState(loadSession)
+  const [tab, setTab] = useState<Tab>('today')
+  const [kind, setKind] = useState<StudyKind>('word')
+  const [readingBook, setReadingBook] = useState('rb-1')
+  const [overlay, setOverlay] = useState<Overlay>(null)
+  const [ver, setVer] = useState(0) // localStorage 변경을 리액트에 알리는 신호
+  const [toastMsg, setToastMsg] = useState('')
   const [notice, setNotice] = useState<string[]>(report?.ran ? (report.notes ?? []) : [])
 
   useEffect(() => {
     saveState(state)
   }, [state])
 
-  // 모든 책 (내장 + 내 책). 언어 필터는 화면에서 건다.
-  // bookVer는 localStorage 변경을 알리는 신호다 — eslint는 외부 저장소를 모른다.
+  const toast = useCallback((m: string) => {
+    setToastMsg(m)
+    window.setTimeout(() => setToastMsg((cur) => (cur === m ? '' : cur)), 1800)
+  }, [])
+
+  const refresh = useCallback(() => {
+    setVer((v) => v + 1)
+    setState(loadState())
+  }, [])
+
+  // ver 는 localStorage 가 바뀌었다는 신호다 — eslint 는 외부 저장소를 모른다
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const allBooks = useMemo(() => getAllBooks(), [bookVer])
-  const langBooks = useMemo(() => booksOfLang(allBooks, state.lang), [allBooks, state.lang])
+  const members = useMemo(() => loadMembers(), [ver, session])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const allBooks = useMemo(() => getAllBooks(), [ver])
+  const zhBooks: Unit[] = useMemo(() => booksOfLang(allBooks, ACTIVE_LANG), [allBooks])
 
-  function finishLesson(result: LessonResult, from: { bookId?: string; chapterId?: string }, markChapterId?: string) {
-    setState((s) => {
-      let next = recordStudy(s, result.xp)
-      if (result.isReview) {
-        next = { ...next, hearts: MAX_HEARTS } // 복습 완료 → 하트 회복
-      } else if (markChapterId !== undefined) {
-        next = recordChapterQuiz(next, markChapterId)
-      }
-      return next
-    })
-    setView({ name: 'done', result, fromBookId: from.bookId, fromChapterId: from.chapterId })
-  }
-
-  /** 퀴즈·결과 화면에서 돌아갈 곳 */
-  function backFrom(bookId?: string, chapterId?: string) {
-    if (bookId && chapterId) setView({ name: 'chapter', bookId, chapterId })
-    else if (bookId) setView({ name: 'book', bookId })
-    else setView({ name: 'shelf' })
-  }
-
-  /** 범위 선택 결과 → 퀴즈 화면 이동 */
-  function startQuiz(request: QuizRequest, from: { bookId: string; chapterId?: string }) {
-    setView({
-      name: 'lesson',
-      request,
-      fromBookId: from.bookId,
-      fromChapterId: from.chapterId,
-      markChapterId: request.scope.type === 'chapter' ? request.scope.chapterId : undefined,
-    })
-  }
+  const me = session ? currentMember() : null
+  const viewer = me ? { id: me.id, admin: !!session?.admin, name: me.name } : null
 
   if (notice.length > 0) {
     return (
-      <div className="page center">
-        <div className="modal">
-          <div className="modal-emoji">🧰</div>
-          <h3>저장된 기록을 새 방식으로 옮겼어요</h3>
+      <div className="gate">
+        <div className="gate-box">
+          <h1 className="gate-title">저장된 기록을 새 방식으로 옮겼어요</h1>
           {notice.map((n, i) => (
-            <p key={i}>{n}</p>
+            <p className="gate-sub" key={i}>
+              {n}
+            </p>
           ))}
-          <p className="editor-hint">
-            옮기기 전 원본은 그대로 보관돼 있어요. 문제가 있으면 프로필 · 통계에서 백업을 먼저 내보내 주세요.
-          </p>
-          <button className="btn primary big" onClick={() => setNotice([])}>확인</button>
+          <button className="btn primary big" onClick={() => setNotice([])}>
+            확인
+          </button>
         </div>
       </div>
     )
   }
 
-  if (view.name === 'lesson') {
-    const from = { bookId: view.fromBookId, chapterId: view.fromChapterId }
-    const found = view.fromBookId ? locate(allBooks, view.fromBookId, view.fromChapterId) : {}
+  if (!viewer) {
     return (
-      <LessonScreen
-        lang={state.lang}
-        books={langBooks}
-        book={found.book}
-        lesson={found.chapter}
-        request={view.request}
-        isReview={view.request.scope.type === 'review'}
-        state={state}
-        setState={setState}
-        onExit={() => backFrom(from.bookId, from.chapterId)}
-        onFinish={(result) => finishLesson(result, from, view.markChapterId)}
-      />
-    )
-  }
-
-  if (view.name === 'done') {
-    return (
-      <Complete
-        result={view.result}
-        state={state}
-        onContinue={() => backFrom(view.fromBookId, view.fromChapterId)}
-      />
-    )
-  }
-
-  if (view.name === 'profile') {
-    return <Profile state={state} setState={setState} books={langBooks} onBack={() => setView({ name: 'shelf' })} />
-  }
-
-  if (view.name === 'edit') {
-    const book = view.bookId ? allBooks.find((u) => u.id === view.bookId) : undefined
-    return (
-      <Editor
-        lang={state.lang}
-        initial={book}
-        onDone={(savedId) => {
-          setBookVer((v) => v + 1)
-          setView(savedId ? { name: 'book', bookId: savedId } : { name: 'shelf' })
+      <LoginGate
+        onDone={() => {
+          setSession(loadSession())
+          refresh()
         }}
-        onBack={() => setView(view.bookId ? { name: 'book', bookId: view.bookId } : { name: 'shelf' })}
       />
     )
   }
 
-  if (view.name === 'chapter') {
-    const { book, chapter } = locate(allBooks, view.bookId, view.chapterId)
-    if (!book) {
-      setView({ name: 'shelf' })
-      return null
-    }
-    // 편집으로 챕터가 사라졌으면 책 화면으로
-    if (!chapter) {
-      setView({ name: 'book', bookId: book.id })
-      return null
-    }
+  function setAdmin(on: boolean) {
+    const s = loadSession()
+    if (!s) return
+    const next = { ...s, admin: on }
+    saveSession(next)
+    setSession(next)
+  }
+
+  function startQuiz(request: QuizRequest, backTo: Overlay) {
+    setOverlay({ name: 'quiz', request, backTo })
+  }
+
+  function finishQuiz(result: LessonResult, backTo: Overlay) {
+    setState((s) => recordStudy(s, result.xp))
+    setOverlay({ name: 'done', result, backTo })
+  }
+
+  // ── 겹쳐 뜨는 화면 ────────────────────────────────────
+  if (overlay?.name === 'quiz') {
+    const back = overlay.backTo
+    // 오늘 단어는 교재가 아니므로 임시 한 권으로 감싸 엔진에 같이 넘긴다
+    const quizBooks = overlay.extraBook ? [...zhBooks, overlay.extraBook] : zhBooks
     return (
-      <ChapterPage
-        book={book}
-        chapter={chapter}
-        isDone={isChapterDone(state, chapter.id)}
-        onBack={() => setView({ name: 'book', bookId: book.id })}
-        books={langBooks}
-        state={state}
-        onQuiz={(request) => startQuiz(request, { bookId: book.id, chapterId: chapter.id })}
-        onMarkDone={() => setState((s) => toggleChapterDone(s, chapter.id))}
-        onLogChange={() => setLogVer((v) => v + 1)}
-        onEdit={() => setView({ name: 'edit', bookId: book.id })}
-      />
+      <div className="app">
+        <LessonScreen
+          lang={ACTIVE_LANG}
+          books={quizBooks}
+          request={overlay.request}
+          isReview={overlay.request.scope.type === 'review'}
+          state={state}
+          setState={setState}
+          onExit={() => setOverlay(back)}
+          onFinish={(r) => finishQuiz(r, back)}
+        />
+      </div>
     )
   }
 
-  if (view.name === 'book') {
-    const book = allBooks.find((u) => u.id === view.bookId)
-    if (!book) {
-      setView({ name: 'shelf' })
-      return null
-    }
+  if (overlay?.name === 'done') {
+    const back = overlay.backTo
     return (
-      <BookPage
-        books={langBooks}
-        book={book}
-        state={state}
-        onQuiz={(request) => startQuiz(request, { bookId: book.id })}
-        onBack={() => setView({ name: 'shelf' })}
-        onOpenChapter={(chapterId) => setView({ name: 'chapter', bookId: book.id, chapterId })}
-        onEdit={() => setView({ name: 'edit', bookId: book.id })}
-      />
+      <div className="app">
+        <Complete result={overlay.result} state={state} onContinue={() => setOverlay(back)} />
+      </div>
     )
   }
+
+  if (overlay?.name === 'dropEdit') {
+    return (
+      <div className="app">
+        <TopBar title="단어 세트" onBack={() => setOverlay(null)} />
+        <DropEditor
+          date={today()}
+          createdBy={viewer.id}
+          onDone={() => {
+            setOverlay(null)
+            refresh()
+          }}
+          onBack={() => setOverlay(null)}
+          toast={toast}
+        />
+        <Toast msg={toastMsg} />
+      </div>
+    )
+  }
+
+  if (overlay?.name === 'assignEdit') {
+    const books = loadReadingBooks()
+    const book = books.find((b) => b.id === overlay.bookId) ?? books[0]
+    return (
+      <div className="app">
+        <TopBar title={book.title} onBack={() => setOverlay(null)} />
+        <AssignEditor
+          book={book}
+          date={today()}
+          createdBy={viewer.id}
+          onDone={() => {
+            setOverlay(null)
+            refresh()
+          }}
+          onBack={() => setOverlay(null)}
+          toast={toast}
+        />
+        <Toast msg={toastMsg} />
+      </div>
+    )
+  }
+
+  if (overlay?.name === 'profile') {
+    return (
+      <div className="app">
+        <TopBar title="프로필" onBack={() => setOverlay(null)} />
+        <AdminPanel
+          viewer={viewer}
+          onAdmin={setAdmin}
+          onSignOut={() => {
+            setSession(null)
+            setOverlay(null)
+          }}
+          toast={toast}
+        />
+        <Toast msg={toastMsg} />
+      </div>
+    )
+  }
+
+  if (overlay?.name === 'chapter') {
+    const book = allBooks.find((b) => b.id === overlay.bookId)
+    const chapter = book?.lessons.find((l) => l.id === overlay.chapterId)
+    if (!book || !chapter) {
+      setOverlay(null)
+      return null
+    }
+    const self: Overlay = { name: 'chapter', bookId: book.id, chapterId: chapter.id }
+    return (
+      <div className="app">
+        <ChapterPage
+          book={book}
+          chapter={chapter}
+          isDone={state.progress[chapter.id]?.markedDone === true}
+          onBack={() => setOverlay({ name: 'book', bookId: book.id })}
+          books={zhBooks}
+          state={state}
+          onQuiz={(request) => startQuiz(request, self)}
+          onMarkDone={() => refresh()}
+          onLogChange={refresh}
+          onEdit={() => toast('교재 편집은 다음에 열립니다')}
+        />
+        <Toast msg={toastMsg} />
+      </div>
+    )
+  }
+
+  if (overlay?.name === 'book') {
+    const book = allBooks.find((b) => b.id === overlay.bookId)
+    if (!book) {
+      setOverlay(null)
+      return null
+    }
+    const self: Overlay = { name: 'book', bookId: book.id }
+    return (
+      <div className="app">
+        <BookPage
+          books={zhBooks}
+          book={book}
+          state={state}
+          onQuiz={(request) => startQuiz(request, self)}
+          onBack={() => setOverlay(null)}
+          onOpenChapter={(chapterId) => setOverlay({ name: 'chapter', bookId: book.id, chapterId })}
+          onEdit={() => toast('교재 편집은 다음에 열립니다')}
+        />
+        <Toast msg={toastMsg} />
+      </div>
+    )
+  }
+
+  // ── 탭 ───────────────────────────────────────────────
+  const profileButton = (
+    <button className="avatar-btn" onClick={() => setOverlay({ name: 'profile' })} aria-label="프로필">
+      <span className="ava">{viewer.name.slice(0, 1)}</span>
+    </button>
+  )
 
   return (
-    <Shelf
-      state={state}
-      setState={setState}
-      books={langBooks}
-      logVersion={logVer}
-      onOpenBook={(bookId) => setView({ name: 'book', bookId })}
-      onNewBook={() => setView({ name: 'edit' })}
-      onStartReview={() => setView({ name: 'lesson', request: defaultRequest({ type: 'review' }) })}
-      onProfile={() => setView({ name: 'profile' })}
-    />
+    <div className="app">
+      <TopBar right={profileButton} />
+      {tab === 'today' && <StudySwitcher kind={kind} onKind={setKind} />}
+
+      {tab === 'today' && kind === 'word' && (
+        <WordToday
+          key={`w-${ver}`}
+          viewer={viewer}
+          members={members}
+          state={state}
+          refresh={refresh}
+          toast={toast}
+          onEditDrop={() => setOverlay({ name: 'dropEdit' })}
+          onQuiz={(words: DropWord[]) => startDropQuiz(words)}
+        />
+      )}
+
+      {tab === 'today' && kind === 'reading' && (
+        <ReadingToday
+          key={`r-${ver}-${readingBook}`}
+          viewer={viewer}
+          members={members}
+          bookId={readingBook}
+          onBook={setReadingBook}
+          refresh={refresh}
+          toast={toast}
+          onEditAssign={() => setOverlay({ name: 'assignEdit', bookId: readingBook })}
+        />
+      )}
+
+      {tab === 'books' && (
+        <BooksTab
+          key={`b-${ver}`}
+          books={zhBooks}
+          state={state}
+          onOpenBook={(bookId) => setOverlay({ name: 'book', bookId })}
+          onOpenReading={(bookId) => {
+            setReadingBook(bookId)
+            setKind('reading')
+            setTab('today')
+          }}
+        />
+      )}
+
+      {tab === 'log' && <LogTab key={`l-${ver}`} viewer={viewer} members={members} />}
+
+      <TabBar tab={tab} onTab={setTab} />
+      <Toast msg={toastMsg} />
+    </div>
+  )
+
+  /**
+   * 오늘 단어로 퀴즈.
+   * 퀴즈 엔진은 교재(Unit)를 먹으므로, 오늘 세트를 교재 한 권 모양으로 감싸 넘긴다.
+   * 임시 책이지만 SRS 키는 dropItemId 와 같은 규칙이라 숙련도가 이어진다.
+   */
+  function startDropQuiz(words: DropWord[]) {
+    if (words.length < 2) {
+      toast('단어가 두 개는 있어야 퀴즈를 내요')
+      return
+    }
+    const bookId = `drop:${ACTIVE_LANG}`
+    const unit: Unit = {
+      id: bookId,
+      lang: ACTIVE_LANG,
+      title: '오늘의 단어',
+      emoji: '',
+      track: 'vocab',
+      lessons: [
+        {
+          id: `${bookId}/c1`,
+          order: 0,
+          title: '오늘의 단어',
+          sections: [
+            {
+              id: `${bookId}/c1/s1`,
+              order: 0,
+              title: '오늘의 단어',
+              kind: 'vocab',
+              passages: [],
+              grammar: [],
+              words: words.map((w) => ({
+                // dropItemId 와 같은 키 — 외우기에서 쌓은 숙련도를 그대로 쓴다
+                id: `drop:${ACTIVE_LANG}:${w.text}`,
+                text: w.text,
+                reading: w.reading,
+                meaning: w.meaning,
+                example: w.example,
+              })),
+            },
+          ],
+        },
+      ],
+    }
+    setOverlay({
+      name: 'quiz',
+      request: defaultRequest({ type: 'section', sectionId: `${bookId}/c1/s1` }),
+      backTo: null,
+      extraBook: unit,
+    })
+  }
+}
+
+function Toast({ msg }: { msg: string }) {
+  return (
+    <div className={`toast ${msg ? 'on' : ''}`} role="status" aria-live="polite">
+      {msg}
+    </div>
   )
 }

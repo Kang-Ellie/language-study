@@ -74,7 +74,7 @@ export default function QuizScopePicker({ books, state, choices, audioOk, onStar
     <div className="modal-back" onClick={onClose}>
       <div className="modal picker" onClick={(e) => e.stopPropagation()}>
         <div className="picker-head">
-          <h3>🎯 퀴즈 시작</h3>
+          <h3>퀴즈 시작</h3>
           <button className="win-x" onClick={onClose}>×</button>
         </div>
 
@@ -131,12 +131,12 @@ export default function QuizScopePicker({ books, state, choices, audioOk, onStar
             })}
           </div>
           {available.listen === 0 && (
-            <p className="editor-hint">🔊 듣기는 mp3가 등록된 항목이 있어야 나와요.</p>
+            <p className="editor-hint">듣기는 mp3 가 등록된 항목이 있어야 나와요.</p>
           )}
         </div>
 
         <label className="setting-row">
-          <span>🎯 약한 것 먼저 (간격 반복)</span>
+          <span>약한 것 먼저 (간격 반복)</span>
           <input type="checkbox" checked={useSrsWeight} onChange={(e) => setUseSrsWeight(e.target.checked)} />
         </label>
 

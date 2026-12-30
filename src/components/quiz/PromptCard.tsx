@@ -14,7 +14,12 @@ export default function PromptCard({ scope, prompt, reading, audio, audioOnly }:
   return (
     <div className="prompt-card">
       {audio && (
-        <button className="speaker" onClick={() => playMp3(scope, audio)}>🔊</button>
+        <button className="speaker" onClick={() => playMp3(scope, audio)} aria-label="소리 듣기">
+          <svg width="21" height="19" viewBox="0 0 21 19" aria-hidden="true">
+            <path d="M2 6.8h3.4L10 2.6v13.8L5.4 12.2H2Z" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinejoin="round" />
+            <path d="M13.4 6.4a4.3 4.3 0 0 1 0 6.2M16 3.8a7.9 7.9 0 0 1 0 11.4" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          </svg>
+        </button>
       )}
       {!audioOnly && (
         <div className="prompt-text">

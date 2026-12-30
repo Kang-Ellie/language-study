@@ -40,12 +40,12 @@ export default function FeedbackBar({
         <div className="feedback-text">
           {status === 'correct' ? (
             nearMiss ? (
-              <span>💮 거의 맞았어요! 정답: <b>{answerText}</b></span>
+              <span>거의 맞았어요 — 정답은 <b>{answerText}</b></span>
             ) : (
-              <span>💮 정답이에요!</span>
+              <span>맞았어요</span>
             )
           ) : (
-            <span>🥀 아쉬워요! 정답: <b>{answerText}</b></span>
+            <span>정답은 <b>{answerText}</b></span>
           )}
         </div>
         <button className={`btn big ${status === 'correct' ? 'primary' : 'danger'}`} onClick={onNext} autoFocus>

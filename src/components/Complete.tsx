@@ -21,26 +21,34 @@ export default function Complete({
   const goalDone = state.xpToday >= state.dailyGoal
 
   return (
-    <div className="page center complete">
-      <div className="complete-emoji">{accuracy === 100 ? '💯' : '🎉'}</div>
-      <h1>{result.isReview ? '복습 완료!' : '레슨 완료!'}</h1>
+    <div className="view complete">
+      <div className="page-head center">
+        <p className="eyebrow">{result.isReview ? '복습' : '퀴즈'}</p>
+        <h1>{accuracy === 100 ? '다 맞았어요' : '끝났어요'}</h1>
+      </div>
       <div className="result-cards">
         <div className="result-card">
-          <div className="result-label">✨ XP</div>
-          <div className="result-value">+{result.xp}</div>
-        </div>
-        <div className="result-card">
-          <div className="result-label">🎯 정확도</div>
+          <div className="result-label">정확도</div>
           <div className="result-value">{accuracy}%</div>
         </div>
         <div className="result-card">
-          <div className="result-label">🔥 스트릭</div>
+          <div className="result-label">푼 문제</div>
+          <div className="result-value">{result.total}</div>
+        </div>
+        <div className="result-card">
+          <div className="result-label">연속</div>
           <div className="result-value">{state.streak}일</div>
         </div>
       </div>
-      {result.isReview && <p className="complete-note">💗 하트가 가득 회복됐어요!</p>}
-      {goalDone && <p className="complete-note">🌸 오늘 목표 달성! ({state.xpToday}/{state.dailyGoal} XP)</p>}
-      <button className="btn primary big" onClick={onContinue} autoFocus>계속</button>
+      {result.isReview && <p className="complete-note">기회가 가득 회복됐어요.</p>}
+      {goalDone && (
+        <p className="complete-note">
+          오늘 목표를 채웠어요 · {state.xpToday}/{state.dailyGoal}
+        </p>
+      )}
+      <button className="btn primary big" onClick={onContinue} autoFocus>
+        계속
+      </button>
     </div>
   )
 }

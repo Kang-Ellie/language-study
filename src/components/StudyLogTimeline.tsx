@@ -52,7 +52,7 @@ export default function StudyLogTimeline({ lang, chapterId, onChange }: Props) {
   return (
     <>
       <div className="log-head">
-        <h2 className="log-title">📝 내 학습 기록</h2>
+        <h2 className="log-title">내 학습 기록</h2>
         <button className="pill soft" onClick={() => setShowForm((v) => !v)}>
           {showForm ? '접기' : '＋ 오늘 기록 추가'}
         </button>
@@ -61,7 +61,7 @@ export default function StudyLogTimeline({ lang, chapterId, onChange }: Props) {
       {showForm && <LogForm onSave={save} />}
 
       <div className="log-timeline">
-        {log.length === 0 && <p className="log-empty">아직 기록이 없어요. 녹음하거나 필기 사진을 남겨보세요 🌸</p>}
+        {log.length === 0 && <p className="log-empty">아직 기록이 없어요. 녹음하거나 필기 사진을 남겨 보세요.</p>}
         {log.map((entry) => (
           <div key={entry.id} className="log-card">
             <div className="log-card-top">
@@ -80,7 +80,7 @@ export default function StudyLogTimeline({ lang, chapterId, onChange }: Props) {
               <div className="log-audios">
                 {entry.audioFiles.map((f, i) => (
                   <button key={f} className="pill soft" onClick={() => playMp3(ns, f)}>
-                    🔊 내 녹음{entry.audioFiles.length > 1 ? ` ${i + 1}` : ''}
+                    내 녹음{entry.audioFiles.length > 1 ? ` ${i + 1}` : ''}
                   </button>
                 ))}
               </div>

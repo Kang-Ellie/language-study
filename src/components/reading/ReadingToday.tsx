@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { canManageAssignments, type Member } from '../../lib/auth'
+import { today } from '../../lib/storage'
+import { assignOf, loadReadingBooks, streakOf, type ReadingBook } from '../../lib/study'
+import CheckInPanel from '../feed/CheckInPanel'
+import MateFeed from '../feed/MateFeed'
+import { StoredAudio, StoredImage } from '../media/StoredAudio'
+
+interface Props {
+  viewer: { id: string; admin: boolean; name: string }
+  members: Member[]
+  bookId: string
+  onBook: (id: string) => void
+  refresh: () => void
+  toast: (m: string) => void
+  onEditAssign: () => void
+}
+
+/** 책 읽기 스터디 — 오늘 탭 */
+export default function ReadingToday({ viewer, members, bookId, onBook, refresh, toast, onEditAssign }: Props) {
+  const books = loadReadingBooks()
+  const book: ReadingBook = books.find((b) => b.id === bookId) ?? books[0]
+  const assign = assignOf(today(), book.id)
+  const [showReading, setShowReading] = useState(false)
+  const [showTrans, setShowTrans] = useState(false)
+
+  return (
+    <div className="view pad">
+      {/* 책 두 권을 칩으로 — 어느 스터디를 보고 있는지가 늘 보여야 한다 */}
+      <div className="bookchips" role="tablist" aria-label="책">
+        {books.map((b, i) => (
+          <button
+            key={b.id}
+            role="tab"
+            aria-selected={b.id === book.id}
+            className="bookchip"
+            onClick={() => onBook(b.id)}
+          >
+            <span className="chip-no">{String(i + 1).padStart(2, '0')}</span>
+            {b.title}
+          </button>
+        ))}
+      </div>
+
+      {!assign ? (
+        <div className="empty-day">
+          <p className="empty-head">오늘 본문이 아직 안 올라왔어요</p>
+          <p className="empty-sub">{book.subtitle}</p>
+          {canManageAssignments(viewer) ? (
+            <button type="button" className="btn primary big" onClick={onEditAssign}>
+              오늘 과제 올리기
+            </button>
+          ) : (
+            <p className="hint">방장이라면 오른쪽 위 프로필에서 방장 모드를 켜 주세요.</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="datehead tight">
+            <span className="dnum">{new Date().getDate()}</span>
+            <span className="dmeta">
+              <b>
+                {assign.chapter}
+                {assign.page ? ` · p.${assign.page}` : ''}
+              </b>
+              <span>{streakOf(viewer.id) > 0 ? `${streakOf(viewer.id)}일째 쓰는 중` : '오늘 시작해요'}</span>
+            </span>
+            {canManageAssignments(viewer) && (
+              <button type="button" className="linkish small" onClick={onEditAssign}>
+                고치기
+              </button>
+            )}
+          </div>
+
+          {/* 선생님 음성 — 본문 바로 위에 고정 */}
+          {assign.teacherAudio && (
+            <section className="card teach">
+              <StoredAudio file={assign.teacherAudio} full label="선생님 낭독" />
+            </section>
+          )}
+
+          <section className="card">
+            <div className="card-head">
+              <h2>오늘 본문</h2>
+              <div className="toggles">
+                <button type="button" className="chip" aria-pressed={showReading} onClick={() => setShowReading((v) => !v)} disabled={!assign.reading}>
+                  병음
+                </button>
+                <button type="button" className="chip" aria-pressed={showTrans} onClick={() => setShowTrans((v) => !v)} disabled={!assign.translation}>
+                  해석
+                </button>
+              </div>
+            </div>
+            {assign.text && <p className="passage">{assign.text}</p>}
+            {showReading && assign.reading && <p className="passage-reading">{assign.reading}</p>}
+            {showTrans && assign.translation && <p className="passage-trans">{assign.translation}</p>}
+            {assign.imageFiles.length > 0 && (
+              <div className="shots wide">
+                {assign.imageFiles.map((f) => (
+                  <div className="shot" key={f}>
+                    <StoredImage file={f} alt="교재 사진" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <CheckInPanel
+            memberId={viewer.id}
+            memberName={viewer.name}
+            kind="reading"
+            refId={assign.id}
+            what={`${book.title} ${assign.chapter}${assign.page ? ` p.${assign.page}` : ''}`}
+            onChange={refresh}
+            toast={toast}
+          />
+          <MateFeed viewer={viewer} members={members} kind="reading" refId={assign.id} onChange={refresh} toast={toast} />
+        </>
+      )}
+    </div>
+  )
+}

@@ -11,7 +11,6 @@ import { checkAudioFiles } from '../lib/audio'
 import QuizScopePicker, { type ScopeChoice } from './QuizScopePicker'
 import SectionView from './SectionView'
 import StudyLogTimeline from './StudyLogTimeline'
-import Taskbar from './Taskbar'
 
 interface Props {
   books: Unit[]
@@ -56,66 +55,64 @@ export default function ChapterPage({
     ...(sections.length > 1
       ? sections.map((s) => ({ scope: { type: 'section' as const, sectionId: s.id }, label: `📂 ${s.title}` }))
       : []),
-    { scope: { type: 'chapter', chapterId: chapter.id }, label: `📑 이 챕터 — ${chapter.title}` },
-    { scope: { type: 'book', bookId: book.id }, label: `📚 교재 전체 — ${book.title}` },
-    { scope: { type: 'review' }, label: '🔔 오늘 복습할 것' },
-    { scope: { type: 'wrong', days: 7 }, label: '🥀 최근 일주일 틀린 것' },
+    { scope: { type: 'chapter', chapterId: chapter.id }, label: `이 챕터 — ${chapter.title}` },
+    { scope: { type: 'book', bookId: book.id }, label: `교재 전체 — ${book.title}` },
+    { scope: { type: 'review' }, label: '오늘 복습할 것' },
+    { scope: { type: 'wrong', days: 7 }, label: '최근 일주일 틀린 것' },
   ]
 
   const mastery = chapterMastery(book, chapter, state)
 
   return (
-    <div className="desktop">
-      <div className="checker" />
-      <div className="desktop-body narrow">
-        <div className="win browser-win">
-          <div className="win-bar bar-blue">
-            <span className="win-dots"><i className="win-dot dot-r" /><i className="win-dot dot-y" /><i className="win-dot dot-g" /></span>
-            <span className="win-title">{chapter.title}</span>
-            <button className="win-x" onClick={onBack}>×</button>
-          </div>
-          <div className="url-bar">
-            <span className="url-back" onClick={onBack}>‹</span>
-            <span className="url-text">shelf://{lang}/{book.id}/{chapterNo}</span>
-            <button className="url-edit" onClick={onEdit}>✏️ 편집</button>
-          </div>
+    <>
+      <header className="top">
+        <button className="backb" onClick={onBack} aria-label="뒤로">
+          <svg width="11" height="17" viewBox="0 0 11 17" aria-hidden="true">
+            <path d="M9 1.5 1.8 8.5 9 15.5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <span className="toptitle">{book.title}</span>
+        <button className="linkish" onClick={onEdit}>
+          편집
+        </button>
+      </header>
 
-          <div className="win-body browser-body">
-            <h1 className="book-page-title">📑 {chapter.title}</h1>
-            {chapter.context && <p className="chapter-context">{chapter.context}</p>}
-
-            {/* 숙달도(퀴즈로 익힌 정도)와 완료 표시는 서로 다른 것이라 따로 보여준다 */}
-            {mastery.total > 0 && (
-              <div className="mastery-line">
-                <div className="mastery-bar"><div className="mastery-fill" style={{ width: `${pct(mastery.ratio)}%` }} /></div>
-                <span className="mastery-text">💮 {mastery.mastered}/{mastery.total} 익힘</span>
-                {isDone && <span className="tag mine">📌 완료 표시</span>}
-              </div>
-            )}
-
-            {sections.map((section) => (
-              <SectionView
-                key={section.id}
-                book={book}
-                chapter={chapter}
-                section={section}
-                audioOk={audioOk}
-                state={state}
-              />
-            ))}
-
-            <div className="chapter-actions">
-              <button className="pill primary big" onClick={() => setShowPicker(true)}>🎯 퀴즈로 복습</button>
-              <button className={`pill big ${isDone ? 'soft' : ''}`} onClick={onMarkDone}>
-                {isDone ? '✅ 완료됨 (다시 누르면 취소)' : '📌 오늘 학습 완료로 표시'}
-              </button>
-            </div>
-
-            <hr className="divider" />
-
-            <StudyLogTimeline lang={lang} chapterId={chapter.id} onChange={onLogChange} />
-          </div>
+      <div className="view">
+        <div className="page-head">
+          <p className="eyebrow">{chapterNo}</p>
+          <h1>{chapter.title}</h1>
+          {chapter.context && <p className="page-sub">{chapter.context}</p>}
         </div>
+
+        {/* 숙달도(퀴즈로 익힌 정도)와 완료 표시는 서로 다른 것이라 따로 보여준다 */}
+        {mastery.total > 0 && (
+          <div className="mastery-line">
+            <div className="mastery-bar">
+              <div className="mastery-fill" style={{ width: `${pct(mastery.ratio)}%` }} />
+            </div>
+            <span className="mastery-text">
+              {mastery.mastered}/{mastery.total} 익힘
+            </span>
+            {isDone && <span className="done-tag">완료</span>}
+          </div>
+        )}
+
+        {sections.map((section) => (
+          <SectionView key={section.id} book={book} chapter={chapter} section={section} audioOk={audioOk} state={state} />
+        ))}
+
+        <div className="chapter-actions">
+          <button className="btn primary big" onClick={() => setShowPicker(true)}>
+            퀴즈로 복습
+          </button>
+          <button className={`btn wide ${isDone ? 'danger' : 'ghost'}`} onClick={onMarkDone}>
+            {isDone ? '완료 표시 취소' : '오늘 학습 완료로 표시'}
+          </button>
+        </div>
+
+        <hr className="divider" />
+
+        <StudyLogTimeline lang={lang} chapterId={chapter.id} onChange={onLogChange} />
       </div>
 
       {showPicker && (
@@ -131,7 +128,6 @@ export default function ChapterPage({
           }}
         />
       )}
-      <Taskbar label={`${book.title} · ${chapter.title}`} onStart={onBack} />
-    </div>
+    </>
   )
 }

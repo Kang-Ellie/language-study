@@ -105,7 +105,7 @@ export default function LessonScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos, items])
 
-  if (!items) return <div className="page center">🌸 준비 중…</div>
+  if (!items) return <div className="view center"><p className="empty">문제를 만드는 중…</p></div>
   if (items.length === 0)
     return (
       <div className="page center">

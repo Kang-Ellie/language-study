@@ -4,11 +4,19 @@ import { sectionHasContent, sectionMastery } from '../lib/progress'
 import { playMp3 } from '../lib/audio'
 import ImageThumb from './ImageThumb'
 
+/** 얇은 단색 스피커 — 이모지 대신 쓴다 */
+const SPK = (
+  <svg width="15" height="14" viewBox="0 0 21 19" aria-hidden="true">
+    <path d="M2 6.8h3.4L10 2.6v13.8L5.4 12.2H2Z" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round" />
+    <path d="M13.4 6.4a4.3 4.3 0 0 1 0 6.2" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" />
+  </svg>
+)
+
 interface Props {
   book: Unit
   chapter: Lesson
   section: Section
-  /** 파일이 실제로 있는 오디오 — 없는 mp3에는 🔊를 띄우지 않는다 */
+  /** 파일이 실제로 있는 오디오 — 파일이 없으면 소리 버튼을 띄우지 않는다 */
   audioOk: Set<string>
   /** 숙달도를 함께 보여줄지 (학습 화면 O, 훑어보기 X) */
   state?: AppState
@@ -24,7 +32,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
     return (
       <div className="study-section empty-section">
         <div className="content-sec-title">📂 {section.title}</div>
-        <p className="empty-section-hint">아직 안 채운 곳이에요. ✏️ 편집에서 본문·새단어를 넣어 보세요.</p>
+        <p className="empty-section-hint">아직 안 채운 곳이에요. 편집에서 본문과 새 단어를 넣어 보세요.</p>
       </div>
     )
   }
@@ -33,7 +41,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
 
   const Speaker = ({ file, label }: { file?: string; label?: string }) =>
     file && audioOk.has(file) ? (
-      <button className="spk" onClick={() => playMp3(scope, file)} title={label}>🔊</button>
+      <button className="spk" onClick={() => playMp3(scope, file)} title={label} aria-label={label}>{SPK}</button>
     ) : (
       <span className="spk off">·</span>
     )
@@ -43,7 +51,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
       <div className="content-sec-title">
         📂 {section.title}
         {mastery && mastery.total > 0 && (
-          <span className="sec-mastery">💮 {mastery.mastered}/{mastery.total}</span>
+          <span className="sec-mastery">{mastery.mastered}/{mastery.total} 익힘</span>
         )}
       </div>
 
@@ -58,9 +66,9 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
       {section.passageText && (
         <div className="passage-block">
           <div className="content-kind">
-            📖 본문
+            본문
             {section.passageAudio && audioOk.has(section.passageAudio) && (
-              <button className="spk inline" onClick={() => playMp3(scope, section.passageAudio!)}>🔊 전체 듣기</button>
+              <button className="spk inline" onClick={() => playMp3(scope, section.passageAudio!)}>{SPK} 전체 듣기</button>
             )}
           </div>
           <p className="passage-text">{section.passageText}</p>
@@ -101,8 +109,8 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
                 </div>
                 <div className="vmean">{w.meaning}</div>
               </div>
-              {w.example && <div className="vexample">📝 {w.example}</div>}
-              {w.note && <div className="vnote">✏️ {w.note}</div>}
+              {w.example && <div className="vexample">{w.example}</div>}
+              {w.note && <div className="vnote">{w.note}</div>}
             </div>
           ))}
         </>
