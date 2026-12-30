@@ -2,3 +2,8 @@ node_modules
 dist
 .DS_Store
 *.local
+
+# 실제 값이 든 환경파일. *.local 로 안 끝나는 .env 도 막는다
+.env
+.env.*
+!.env.example
