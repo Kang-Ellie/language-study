@@ -50,8 +50,17 @@ Build Command `npm run build`, Output Directory `dist` 가 자동으로 잡힌�
 ### 2-1. 프로젝트 만들기
 
 1. [supabase.com](https://supabase.com) 로그인 → **New project**
-2. Region 은 **Northeast Asia (Seoul)** — 한국에서 쓰니 제일 가깝다
+2. **Region 은 `Auto` 말고 `Northeast Asia (Seoul)` 로 지정한다.**
+   `Need a specific region?` 를 눌러야 고를 수 있다. 만든 뒤에는 리전을 못 바꾸고,
+   바꾸려면 프로젝트를 다시 만들어야 한다.
 3. Database Password 는 비밀번호 관리자에 넣어 둔다. 앱에는 안 쓰지만 분실하면 재설정이 번거롭다
+4. **Data access** 세 개:
+
+   | 항목 | 선택 | 이유 |
+   |---|---|---|
+   | Enable Data API | **켬** (필수) | 브라우저가 DB 와 말하는 통로. 끄면 앱이 동작하지 않는다 |
+   | Grant API access to new tables automatically | **끔** | `0001_init.sql` 이 8개 테이블 GRANT 를 직접 한다. 자동 부여는 나중에 만든 테이블을 실수로 노출시킨다 |
+   | Enable RLS on new tables automatically | **켬** | 우리 테이블은 마이그레이션이 직접 켜므로 차이가 없다. 나중에 대시보드에서 테이블을 만들고 RLS 를 깜빡했을 때를 위한 안전망 |
 
 ### 2-2. 스키마 올리기
 
