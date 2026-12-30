@@ -125,7 +125,7 @@ export default function QuizScopePicker({ books, state, choices, audioOk, onStar
                   title={n === 0 ? '이 범위에서는 낼 수 없어요' : `${n}개 가능`}
                   onClick={() => toggleKind(k)}
                 >
-                  {kinds.has(k) && n > 0 ? '☑' : '☐'} {KIND_LABEL[k]} <span className="picker-n">{n}</span>
+                  {KIND_LABEL[k]} <span className="picker-n">{n}</span>
                 </button>
               )
             })}
@@ -142,7 +142,7 @@ export default function QuizScopePicker({ books, state, choices, audioOk, onStar
 
         {!canStart && (
           <p className="editor-error">
-            ⚠️ {sizes[pick] === 0 ? '이 범위에는 출제할 내용이 없어요.' : '유형을 하나 이상 골라 주세요.'}
+            {sizes[pick] === 0 ? '이 범위에는 출제할 내용이 없어요.' : '유형을 하나 이상 골라 주세요.'}
           </p>
         )}
 

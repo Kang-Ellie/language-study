@@ -31,7 +31,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
   if (!sectionHasContent(section)) {
     return (
       <div className="study-section empty-section">
-        <div className="content-sec-title">📂 {section.title}</div>
+        <div className="content-sec-title">{section.title}</div>
         <p className="empty-section-hint">아직 안 채운 곳이에요. 편집에서 본문과 새 단어를 넣어 보세요.</p>
       </div>
     )
@@ -49,7 +49,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
   return (
     <div className="study-section">
       <div className="content-sec-title">
-        📂 {section.title}
+        {section.title}
         {mastery && mastery.total > 0 && (
           <span className="sec-mastery">{mastery.mastered}/{mastery.total} 익힘</span>
         )}
@@ -78,7 +78,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
 
       {section.passages.length > 0 && (
         <>
-          <div className="content-kind">🔎 문장별 보기 (퀴즈·개별듣기용)</div>
+          <div className="content-kind">문장별 보기</div>
           {section.passages.map((p) => (
             <div key={p.id}>
               <div className="vrow">
@@ -89,7 +89,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
                 </div>
                 <div className="vmean">{p.meaning}</div>
               </div>
-              {p.tip && <div className="vtip">💡 {p.tip}</div>}
+              {p.tip && <div className="vtip">{p.tip}</div>}
             </div>
           ))}
         </>
@@ -97,7 +97,7 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
 
       {section.words.length > 0 && (
         <>
-          <div className="content-kind">🔤 새단어</div>
+          <div className="content-kind">새 단어</div>
           {section.words.map((w) => (
             <div key={w.id}>
               <div className="vrow">

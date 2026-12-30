@@ -235,11 +235,12 @@ export default function LessonScreen({
 
       {noHearts && (
         <div className="modal-back">
-          <div className="modal">
-            <div className="modal-emoji">💔</div>
-            <h3>하트를 다 썼어요!</h3>
-            <p>복습을 완료하면 하트가 가득 회복돼요.<br />(설정에서 하트를 끌 수도 있어요)</p>
-            <button className="btn primary big" onClick={onExit}>홈으로</button>
+          <div className="modal center-modal">
+            <h3>오늘 기회를 다 썼어요</h3>
+            <p className="page-sub">복습을 한 번 끝내면 기회가 가득 회복돼요. 설정에서 아예 끌 수도 있습니다.</p>
+            <button className="btn primary big" onClick={onExit}>
+              돌아가기
+            </button>
           </div>
         </div>
       )}

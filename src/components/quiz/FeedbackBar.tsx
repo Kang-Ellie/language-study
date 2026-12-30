@@ -48,7 +48,8 @@ export default function FeedbackBar({
             <span>정답은 <b>{answerText}</b></span>
           )}
         </div>
-        <button className={`btn big ${status === 'correct' ? 'primary' : 'danger'}`} onClick={onNext} autoFocus>
+        {/* 맞으면 세이지, 틀리면 인주 — 바 배경색과 같은 편에 선다 */}
+        <button className={`btn big ${status === 'correct' ? 'sage' : 'primary'}`} onClick={onNext} autoFocus>
           계속
         </button>
       </div>
