@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { backend } from '../../lib/remote/client'
+import RemoteLoginGate from './RemoteLoginGate'
 import {
   adminPasswordSet,
   createMember,
@@ -23,12 +25,23 @@ const REASON: Record<string, string> = {
 }
 
 /**
- * 이름 + 4자리 PIN.
+ * 서버가 붙어 있으면 서버 로그인으로, 아니면 이 기기 안에서.
+ *
+ * 분기를 컴포넌트 바깥이 아니라 여기서 하는 이유: 부르는 쪽(App)은 "로그인
+ * 화면"만 알면 되고, 서버가 있는지 없는지는 알 필요가 없다.
+ */
+export default function LoginGate({ onDone }: Props) {
+  if (backend) return <RemoteLoginGate backend={backend} onDone={onDone} />
+  return <LocalLoginGate onDone={onDone} />
+}
+
+/**
+ * 서버가 없을 때. 이름 + 4자리 PIN, 이 기기 안에서만.
  *
  * 멤버가 하나도 없으면 첫 사람이 방장이 된다 — 방장 비밀번호도 여기서 같이 정한다.
  * 비밀번호는 PBKDF2 해시로만 남는다 (lib/auth.ts).
  */
-export default function LoginGate({ onDone }: Props) {
+function LocalLoginGate({ onDone }: Props) {
   const members = loadMembers()
   const first = members.length === 0
   const [mode, setMode] = useState<'pick' | 'new'>(first ? 'new' : 'pick')

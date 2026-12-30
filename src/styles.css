@@ -1774,6 +1774,25 @@ h3 {
   margin-top: 4px;
 }
 
+/* 들어가기 / 처음 들어와요 / 비밀번호를 잊었어요 — 세 갈래를 한 줄씩 쌓는다.
+   가로로 늘어놓으면 390px 에서 글자가 줄바꿈되며 서로 붙는다. */
+.gate-links {
+  margin-top: 12px;
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+/* 입력 밑에 붙는 규칙 설명. 에러가 아니라 안내라서 인주색을 쓰지 않는다. */
+.field-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
 /* ── 토스트 ────────────────────────────────────────────── */
 
 .toast {

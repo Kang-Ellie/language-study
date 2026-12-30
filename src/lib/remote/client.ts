@@ -1,0 +1,77 @@
+// ─────────────────────────────────────────────────────────
+// Supabase 연결. 없으면 없는 대로 돈다.
+//
+// 키가 없으면 `remote` 는 null 이고, 앱은 지금까지처럼 이 기기 안에서만 동작한다.
+// 그래야 키 없이 받은 저장소에서도 `npm run dev` 가 그냥 되고, 셋 중 한 명의
+// 네트워크가 죽어도 앱이 백지로 뜨지 않는다.
+// ─────────────────────────────────────────────────────────
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+/** 서버가 붙어 있는가. 화면은 이 값으로 "혼자 쓰는 중" 안내를 띄울지 정한다 */
+export const remoteEnabled = !!(url && anonKey)
+
+export const supabase: SupabaseClient | null = remoteEnabled
+  ? createClient(url as string, anonKey as string, {
+      auth: {
+        // 익명 세션을 기기에 남겨 둔다. 앱을 다시 열 때마다 새 사람이 되면
+        // sign_in 을 매번 다시 해야 한다.
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    })
+  : null
+
+// ── 백엔드 인터페이스 ───────────────────────────────────
+//
+// 화면과 로직은 SupabaseClient 가 아니라 이 작은 인터페이스에만 기댄다.
+// 테스트에서 가짜를 끼울 수 있고, 나중에 다른 서버로 옮겨도 여기만 바뀐다.
+
+export interface RemoteBackend {
+  /** 익명 세션을 만든다(이미 있으면 그대로). 모든 RPC 의 전제 */
+  ensureSession(): Promise<void>
+  /** 지금 세션의 auth user id. 없으면 null */
+  authUserId(): Promise<string | null>
+  rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T>
+  signOut(): Promise<void>
+}
+
+export class RpcError extends Error {
+  constructor(
+    message: string,
+    /** Postgres SQLSTATE. '28P01' 비밀번호 틀림, 'P0002' 없음, '42501' 권한 없음 */
+    readonly code?: string
+  ) {
+    super(message)
+    this.name = 'RpcError'
+  }
+}
+
+export function backendOf(client: SupabaseClient): RemoteBackend {
+  return {
+    async ensureSession() {
+      const { data } = await client.auth.getSession()
+      if (data.session) return
+      const { error } = await client.auth.signInAnonymously()
+      if (error) throw new RpcError(error.message)
+    },
+    async authUserId() {
+      const { data } = await client.auth.getSession()
+      return data.session?.user.id ?? null
+    },
+    async rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+      const { data, error } = await client.rpc(fn, args)
+      if (error) throw new RpcError(error.message, error.code)
+      return data as T
+    },
+    async signOut() {
+      await client.auth.signOut()
+    },
+  }
+}
+
+/** 앱이 실제로 쓰는 백엔드. 키가 없으면 null */
+export const backend: RemoteBackend | null = supabase ? backendOf(supabase) : null
