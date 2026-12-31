@@ -12,7 +12,8 @@ import QuizScopePicker, { type ScopeChoice } from './QuizScopePicker'
 import SectionView from './SectionView'
 import StudyLogTimeline from './StudyLogTimeline'
 import HintToggle from './reading/HintToggle'
-import type { Hint } from './reading/TonedText'
+import TonedText, { type Hint } from './reading/TonedText'
+import { noteOf, savedItemIds } from '../lib/notes'
 import WordSheet, { type SheetItem } from './word/WordSheet'
 import WriteDrill from './learn/WriteDrill'
 
@@ -36,6 +37,11 @@ interface Props {
 
 const HINT_KEY = 'language-study-hint-v1'
 const OTHERS_KEY = 'language-study-show-others-v1'
+
+/** 책 한 권 안의 세 갈래 */
+type Pane = 'text' | 'vocab' | 'write'
+
+const PANE_LABEL: Record<Pane, string> = { text: '본문', vocab: '단어장', write: '쓰기' }
 
 export default function ChapterPage({
   books,
@@ -63,6 +69,8 @@ export default function ChapterPage({
   const [showOthers, setShowOthers] = useState(() => localStorage.getItem(OTHERS_KEY) === '1')
   const [picked, setPicked] = useState<SheetItem | null>(null)
   const [writing, setWriting] = useState<string | null>(null)
+  const [pane, setPane] = useState<Pane>('text')
+  const [savedOnly, setSavedOnly] = useState(false)
 
   function chooseHint(h: Hint) {
     setHint(h)
@@ -93,6 +101,13 @@ export default function ChapterPage({
   ]
 
   const mastery = chapterMastery(book, chapter, state)
+
+  // 단어장·쓰기 갈래가 쓰는 이 과의 단어들
+  const words: SheetItem[] = sections.flatMap((sec) =>
+    sec.words.map((w) => ({ id: w.id, text: w.text, reading: w.reading, meaning: w.meaning, audio: w.audio }))
+  )
+  const mine = new Set(savedItemIds(roomId, userId))
+  const shown = savedOnly ? words.filter((w) => mine.has(w.id)) : words
 
   return (
     <>
@@ -128,27 +143,111 @@ export default function ChapterPage({
           </div>
         )}
 
-        <HintToggle value={hint} onChange={chooseHint} />
+        <div className="switcher three" role="tablist" aria-label="보기">
+          <span className="switcher-thumb" data-at={pane} aria-hidden="true" />
+          {(Object.keys(PANE_LABEL) as Pane[]).map((v) => (
+            <button key={v} role="tab" aria-selected={pane === v} onClick={() => setPane(v)}>
+              {PANE_LABEL[v]}
+            </button>
+          ))}
+        </div>
 
-        {sections.map((section) => (
-          <SectionView
-            key={section.id}
-            book={book}
-            chapter={chapter}
-            section={section}
-            audioOk={audioOk}
-            state={state}
-            hint={hint}
-            roomId={roomId}
-            userId={userId}
-            onPick={setPicked}
-          />
-        ))}
+        {pane !== 'write' && <HintToggle value={hint} onChange={chooseHint} />}
 
-        <label className="row-toggle">
-          <input type="checkbox" checked={showOthers} onChange={toggleOthers} />
-          <span>다른 멤버 메모 보기</span>
-        </label>
+        {pane === 'text' && (
+          <>
+            {sections.map((section) => (
+              <SectionView
+                key={section.id}
+                book={book}
+                chapter={chapter}
+                section={section}
+                audioOk={audioOk}
+                state={state}
+                hint={hint}
+                roomId={roomId}
+                userId={userId}
+                onPick={setPicked}
+              />
+            ))}
+
+            <label className="row-toggle">
+              <input type="checkbox" checked={showOthers} onChange={toggleOthers} />
+              <span>다른 멤버 메모 보기</span>
+            </label>
+          </>
+        )}
+
+        {pane === 'vocab' && (
+          <section className="card">
+            <div className="card-head">
+              <h2>단어장</h2>
+              <span className="count-chip">{shown.length}개</span>
+            </div>
+            <label className="row-toggle">
+              <input type="checkbox" checked={savedOnly} onChange={() => setSavedOnly((v) => !v)} />
+              <span>내가 담은 것만</span>
+            </label>
+            {shown.length === 0 ? (
+              <p className="hint">
+                {savedOnly ? '아직 담은 단어가 없어요. 본문에서 단어를 눌러 담아 보세요.' : '이 과에는 단어가 없어요.'}
+              </p>
+            ) : (
+              <ol className="ten-list">
+                {shown.map((w) => (
+                  <li key={w.id} className={`ten-row mark-${noteOf(roomId, userId, w.id).mark}`}>
+                    <button
+                      type="button"
+                      className="ten-hit"
+                      aria-label={`${w.text} 자세히 보기`}
+                      onClick={() => setPicked(w)}
+                    />
+                    <span className="ten-text">
+                      <TonedText
+                        text={w.text}
+                        reading={w.reading}
+                        hint={hint}
+                        readingClass="ten-reading"
+                        textClass="ten-hanzi"
+                      />
+                    </span>
+                    <span className="ten-mean">{w.meaning}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )}
+
+        {pane === 'write' && (
+          <section className="card">
+            <div className="card-head">
+              <h2>쓰기</h2>
+              <span className="count-chip">{words.length}개</span>
+            </div>
+            {words.length === 0 ? (
+              <p className="hint">이 과에는 쓸 단어가 없어요.</p>
+            ) : (
+              <>
+                <div className="write-grid">
+                  {words.map((w) => (
+                    <button key={w.id} type="button" className="write-chip" onClick={() => setWriting(w.text)}>
+                      <span className="write-hanzi">{w.text}</span>
+                      <span className="write-mean">{w.meaning}</span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn primary wide"
+                  onClick={() => setWriting(words.map((w) => w.text).join(''))}
+                >
+                  처음부터 이어서 쓰기
+                </button>
+              </>
+            )}
+          </section>
+        )}
 
         <div className="chapter-actions">
           <button className="btn primary big" onClick={() => setShowPicker(true)}>

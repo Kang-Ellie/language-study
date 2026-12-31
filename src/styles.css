@@ -4068,3 +4068,42 @@ h3 {
 .today-actions .btn {
   min-height: 50px;
 }
+
+/* ── 쓰기 갈래의 글자 고르기 ───────────────────────────── */
+
+.write-grid {
+  display: grid;
+  /* 390px 에서 3칸. 한자가 커야 획이 보인다 */
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin: 12px 0 14px;
+}
+
+.write-chip {
+  display: grid;
+  gap: 3px;
+  min-height: 74px;
+  padding: 9px 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.write-chip:active {
+  background: var(--surface-2);
+}
+
+.write-hanzi {
+  font-family: var(--hz);
+  font-size: 23px;
+  color: var(--ink);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.write-mean {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
