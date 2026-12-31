@@ -1,11 +1,13 @@
-# main 에 올라가면 바로 배포한다.
+# 예비 배포 경로. 평소에는 쓰지 않는다.
 #
-# 왜 Cloudflare 의 Git 연결을 안 쓰는가: 그쪽은 push 를 받고도 빌드를 시작하지
-# 않는 일이 반복됐다. 밖에서는 신호를 못 받은 건지 받고 무시한 건지 볼 수가
-# 없어서, 고장 났는지조차 알기 어렵다. 여기로 옮기면 실패가 Actions 탭에
-# 빨간 X 로 남고, 배포 설정이 코드로 남아 고칠 수 있다.
+# 지금 배포는 Cloudflare 의 Git 연결이 맡는다. 다만 그쪽이 push 를 받고도 빌드를
+# 시작하지 않는 일이 반복됐고, 원인이 웹훅이라 밖에서 볼 수가 없다. 그래서 이
+# 길을 닦아만 두고 재워 둔다 — 또 멈추면 위의 `push:` 두 줄만 되살리면 된다.
 #
-# 처음 한 번만 필요한 준비 (GitHub → Settings → Secrets and variables → Actions):
+# Cloudflare 쪽과 다른 점은 **깨진 것을 안 올린다**는 것이다. tsc 와 vitest 가
+# 먼저 돌고 하나라도 막히면 배포가 안 된다. Cloudflare 는 npm run build 만 본다.
+#
+# 되살릴 때 한 번만 필요한 준비 (GitHub → Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   새로 만든 토큰. 기존 토큰을 재사용하지 않는다
 #   CLOUDFLARE_ACCOUNT_ID  Cloudflare 대시보드 오른쪽 아래 Account ID
 #   VITE_SUPABASE_URL      https://<Project ID>.supabase.co
@@ -18,9 +20,14 @@
 name: 배포
 
 on:
-  push:
-    branches: [main]
-  # 설정을 고친 뒤 커밋 없이 한 번 돌려 보고 싶을 때
+  # 지금은 **수동 실행만** 한다. 배포는 Cloudflare 의 Git 연결이 맡는다.
+  #
+  # 이 파일을 지우지 않고 재워 두는 이유: Cloudflare 가 push 를 받고도 빌드를
+  # 시작하지 않는 일이 반복됐고, 원인(웹훅)을 밖에서 볼 수가 없다. 재연결로도
+  # 안 고쳐지면 아래 두 줄의 주석을 풀어 바로 넘어온다.
+  #
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 # 연달아 push 했을 때 옛 배포가 새 배포를 덮지 않게 한 번에 하나만 돌린다
