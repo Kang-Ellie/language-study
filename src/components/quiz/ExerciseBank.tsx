@@ -20,6 +20,7 @@ export default function ExerciseBank({ ex, tilesPicked, setTilesPicked, status, 
         prompt={ex.prompt}
         reading={ex.promptReading}
         audio={ex.promptAudio}
+        speakText={ex.promptSpeak}
         audioOnly={ex.audioOnly}
       />
       <div className="bank-answer">

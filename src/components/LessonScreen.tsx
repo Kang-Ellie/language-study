@@ -8,6 +8,7 @@ import { updateSrs, type Outcome } from '../lib/srs'
 import { buildQuiz, defaultRequest, grade as gradeAnswer, requestToOptions, type QuizRequest } from '../lib/quiz'
 import { bookAudioFiles, lessonAudioFiles } from '../lib/lessonModel'
 import { playCorrect, playWrong, playMp3, checkAudioFiles } from '../lib/audio'
+import { ttsAvailable } from '../lib/speak'
 import ExerciseBank from './quiz/ExerciseBank'
 import ExerciseMatch from './quiz/ExerciseMatch'
 import ExercisePick from './quiz/ExercisePick'
@@ -79,7 +80,7 @@ export default function LessonScreen({
         req.scope.type === 'chapter' && lesson ? lessonAudioFiles(lesson) : books.flatMap(bookAudioFiles)
       const ok = files.length > 0 ? await checkAudioFiles({ bookId: book?.id, lang }, files) : new Set<string>()
 
-      const exercises: Exercise[] = buildQuiz(books, req.scope, state, requestToOptions(req, ok))
+      const exercises: Exercise[] = buildQuiz(books, req.scope, state, requestToOptions(req, ok, ttsAvailable()))
       if (alive) {
         setItems(exercises.map((ex) => ({ ex, retry: false })))
         setBaseTotal(exercises.length)

@@ -5,6 +5,7 @@ import { assignOf, loadReadingBooks, streakOf, type ReadingBook } from '../../li
 import CheckInPanel from '../feed/CheckInPanel'
 import MateFeed from '../feed/MateFeed'
 import { StoredAudio, StoredImage } from '../media/StoredAudio'
+import { speak, ttsAvailable } from '../../lib/speak'
 
 interface Props {
   viewer: { id: string; admin: boolean; name: string }
@@ -72,10 +73,28 @@ export default function ReadingToday({ viewer, members, bookId, onBook, refresh,
             )}
           </div>
 
-          {/* 선생님 음성 — 본문 바로 위에 고정 */}
-          {assign.teacherAudio && (
+          {/* 선생님 녹음이 1순위, 기계 발음이 2순위. 본문 바로 위에 고정 */}
+          {(assign.teacherAudio || (assign.text && ttsAvailable())) && (
             <section className="card teach">
-              <StoredAudio file={assign.teacherAudio} full label="선생님 낭독" />
+              {assign.teacherAudio ? (
+                <>
+                  <StoredAudio file={assign.teacherAudio} full label="선생님 낭독" />
+                  {assign.text && ttsAvailable() && (
+                    <div className="tier-sub">
+                      <button type="button" className="chip" onClick={() => speak(assign.text ?? '')}>
+                        기계 발음
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn ghost wide" onClick={() => speak(assign.text ?? '')}>
+                    기계 발음으로 듣기
+                  </button>
+                  <p className="hint">선생님 녹음이 올라오면 그쪽이 먼저 떠요.</p>
+                </>
+              )}
             </section>
           )}
 

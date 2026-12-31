@@ -3,7 +3,7 @@ import type { Unit } from '../../types'
 import type { AppState } from '../storage'
 import { today } from '../storage'
 import { allItems, quizable } from '../items'
-import { hasAudio } from './tokenize'
+import { hasSound } from './util'
 import type { QuizItem, QuizKind, QuizScope } from './types'
 
 function daysBetween(a: string, b: string): number {
@@ -48,10 +48,14 @@ export function collectItems(books: Unit[], scope: QuizScope, state: AppState): 
  * 퀴즈 시작 화면이 이 숫자를 미리 보여준다 — 듣기를 켰는데 오디오가 3개뿐이면
  * 시작 전에 알아야 한다.
  */
-export function countAvailable(items: QuizItem[], audioOk: Set<string>): Record<QuizKind, number> {
+export function countAvailable(
+  items: QuizItem[],
+  audioOk: Set<string>,
+  ttsOk = false
+): Record<QuizKind, number> {
   const words = items.filter((i) => i.type === 'word')
   const sentences = items.filter((i) => i.type === 'sentence')
-  const audible = items.filter((i) => hasAudio(i, audioOk))
+  const audible = items.filter((i) => hasSound(i, audioOk, ttsOk))
   // 조립·빈칸은 토큰이 2개 이상이어야 문제가 된다. 여기서는 대략치로 글자 수를 본다
   // (정확한 분절은 tokenize가 하지만, 미리보기 숫자를 위해 전체를 분절할 필요는 없다).
   const assemblable = sentences.filter((i) => (i.tokens?.length ?? i.text.length) >= 2)

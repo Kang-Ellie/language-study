@@ -12,7 +12,7 @@ import type { Exercise, Unit } from '../../types'
 import type { AppState } from '../storage'
 import { allItems, quizable } from '../items'
 import { buildOne, buildMatch, candidateKinds, type BuildCtx } from './builders'
-import { koTokens } from './util'
+import { hasSound, koTokens } from './util'
 import { makeRng, shuffle, type Rng } from './random'
 import { collectItems } from './scope'
 import { buildVocab, tokenize } from './tokenize'
@@ -48,7 +48,16 @@ function makeCtx(books: Unit[], scoped: QuizItem[], state: AppState, opts: QuizO
   }
   for (const item of pool) if (item.type === 'word') tilePool.add(item.text)
 
-  return { pool, vocab, tilePool: [...tilePool], koPool: [...koPool], audioOk: opts.audioOk, state, rng }
+  return {
+    pool,
+    vocab,
+    tilePool: [...tilePool],
+    koPool: [...koPool],
+    audioOk: opts.audioOk,
+    ttsOk: !!opts.ttsOk,
+    state,
+    rng,
+  }
 }
 
 /** 같은 유형이 3개 연속으로 나오지 않게 자리를 바꾼다 */
@@ -97,7 +106,7 @@ export function buildQuiz(books: Unit[], scope: QuizScope, state: AppState, opts
     if ((usedFor.get(item.id) ?? 0) >= 2) continue
 
     const lvl = state.srs[item.id]?.level ?? 0
-    const audible = !!item.audio && opts.audioOk.has(item.audio)
+    const audible = hasSound(item, opts.audioOk, !!opts.ttsOk)
     const allowed = candidateKinds(item, lvl, audible).filter((k) => kinds.has(k))
 
     let made: Exercise | null = null

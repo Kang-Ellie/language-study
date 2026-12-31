@@ -20,6 +20,7 @@ export default function ExercisePick({ ex, picked, setPicked, status, scope }: P
         prompt={ex.prompt}
         reading={ex.promptReading}
         audio={ex.promptAudio}
+        speakText={ex.promptSpeak}
         audioOnly={ex.audioOnly}
       />
       <div className="options">

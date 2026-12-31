@@ -3,6 +3,7 @@ import type { AudioScope } from '../../lib/audio'
 import { confusablesOf } from '../../lib/confusable'
 import { noteOf, othersNotes, setNote, type Mark } from '../../lib/notes'
 import { play, type Source } from '../../lib/speak'
+import TwoTierAudio from '../audio/TwoTierAudio'
 
 export interface SheetItem {
   id: string
@@ -130,6 +131,9 @@ export default function WordSheet({
         <p className="sheet-meaning">{item.meaning}</p>
         {said === 'tts' && <p className="sheet-src">선생님 녹음이 없어 기계 발음으로 들려드렸어요.</p>}
         {said === 'none' && <p className="sheet-src">이 기기에서는 소리를 낼 수 없어요.</p>}
+
+        {/* 선생님 녹음 1순위 · 기계 발음 2순위, 배속까지 한 줄에 */}
+        <TwoTierAudio scope={scope} file={item.audio} text={item.text} />
 
         {item.example && <p className="sheet-example">{item.example}</p>}
         {item.tip && <p className="sheet-tip">{item.tip}</p>}

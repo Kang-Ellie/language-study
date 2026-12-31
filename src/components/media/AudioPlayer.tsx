@@ -9,7 +9,20 @@ interface Props {
   label?: string
 }
 
-const SPEEDS = [0.75, 1, 1.25]
+const SPEEDS = [0.8, 1, 1.2]
+
+/**
+ * 배속을 바꿔도 음높이가 그대로이게 한다.
+ *
+ * 중국어는 성조 언어라서, 느리게 틀었다고 음이 내려가면 1성이 3성처럼 들린다.
+ * 그대로 따라 읽으면 틀린 성조를 연습하게 된다.
+ */
+function keepPitch(a: HTMLAudioElement) {
+  type Pitchy = HTMLAudioElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean }
+  const p = a as Pitchy
+  p.preservesPitch = true
+  p.webkitPreservesPitch = true
+}
 
 /**
  * 오디오 플레이어.
@@ -23,6 +36,7 @@ export default function AudioPlayer({ src, full, compact, label }: Props) {
   const [at, setAt] = useState(0)
   const [dur, setDur] = useState(0)
   const [speed, setSpeed] = useState(1)
+  const [looping, setLooping] = useState(false)
 
   useEffect(() => {
     // src 가 바뀌면 처음부터
@@ -33,14 +47,23 @@ export default function AudioPlayer({ src, full, compact, label }: Props) {
 
   useEffect(() => {
     const a = ref.current
-    if (a) a.playbackRate = speed
+    if (!a) return
+    a.playbackRate = speed
+    keepPitch(a)
   }, [speed, src])
+
+  useEffect(() => {
+    const a = ref.current
+    if (a) a.loop = looping
+  }, [looping, src])
 
   function toggle() {
     const a = ref.current
     if (!a) return
     if (a.paused) {
       a.playbackRate = speed
+      keepPitch(a)
+      a.loop = looping
       void a.play()
     } else a.pause()
   }
@@ -139,6 +162,14 @@ export default function AudioPlayer({ src, full, compact, label }: Props) {
               {s}x
             </button>
           ))}
+          <button
+            type="button"
+            className="speed"
+            aria-pressed={looping}
+            onClick={() => setLooping((v) => !v)}
+          >
+            구간 반복
+          </button>
         </div>
       )}
     </div>

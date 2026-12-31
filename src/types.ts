@@ -138,6 +138,8 @@ export type Exercise =
       prompt: string
       promptReading?: string
       promptAudio?: string
+      /** 선생님 녹음이 없을 때 기계 발음으로 읽어 줄 원문 */
+      promptSpeak?: string
       audioOnly?: boolean
       options: string[]
       answer: string
@@ -155,6 +157,8 @@ export type Exercise =
       prompt: string
       promptReading?: string
       promptAudio?: string
+      /** 선생님 녹음이 없을 때 기계 발음으로 읽어 줄 원문 */
+      promptSpeak?: string
       audioOnly?: boolean
       tiles: string[]
       answer: string[]

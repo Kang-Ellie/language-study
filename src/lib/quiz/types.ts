@@ -41,11 +41,13 @@ export interface QuizOptions {
   useSrsWeight: boolean
   /** 실제로 파일이 있는 오디오 파일명 — 없는 오디오로 듣기 문제를 내지 않기 위해 */
   audioOk: Set<string>
+  /** 이 기기에서 중국어 기계 발음을 낼 수 있는가. 녹음이 없을 때의 2순위 */
+  ttsOk?: boolean
   /** 재현 가능한 세션 (테스트·"같은 퀴즈 다시") */
   seed?: number
 }
 
-export function defaultOptions(scope: QuizScope, audioOk: Set<string>): QuizOptions {
+export function defaultOptions(scope: QuizScope, audioOk: Set<string>, ttsOk = false): QuizOptions {
   // 범위가 넓을수록 기본 문항 수가 는다. 교재 전체는 가중 샘플링을 강제한다 —
   // 300개 중 20개를 균등 무작위로 뽑으면 "매번 새 문제만 나오고 아무것도 안 외워진다"가 된다.
   const count = scope.type === 'section' ? 10 : scope.type === 'book' ? 20 : 15
@@ -54,6 +56,7 @@ export function defaultOptions(scope: QuizScope, audioOk: Set<string>): QuizOpti
     kinds: [...ALL_KINDS],
     useSrsWeight: true,
     audioOk,
+    ttsOk,
   }
 }
 
@@ -68,8 +71,8 @@ export interface QuizRequest {
   useSrsWeight: boolean
 }
 
-export function requestToOptions(req: QuizRequest, audioOk: Set<string>): QuizOptions {
-  return { count: req.count, kinds: req.kinds, useSrsWeight: req.useSrsWeight, audioOk }
+export function requestToOptions(req: QuizRequest, audioOk: Set<string>, ttsOk = false): QuizOptions {
+  return { count: req.count, kinds: req.kinds, useSrsWeight: req.useSrsWeight, audioOk, ttsOk }
 }
 
 export function defaultRequest(scope: QuizScope): QuizRequest {

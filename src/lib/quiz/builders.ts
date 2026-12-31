@@ -8,7 +8,7 @@ import { buildDistractors, buildTileDistractors } from './distractor'
 import { shuffle, type Rng } from './random'
 import { tokenize } from './tokenize'
 import type { QuizItem, QuizKind } from './types'
-import { hasAudio, koTokens } from './util'
+import { hasAudio, hasSound, koTokens } from './util'
 
 export interface BuildCtx {
   /** 오답·타일을 뽑아 올 후보 (같은 범위, 모자라면 같은 언어의 다른 책까지) */
@@ -19,6 +19,8 @@ export interface BuildCtx {
   tilePool: string[]
   koPool: string[]
   audioOk: Set<string>
+  /** 중국어 기계 발음을 낼 수 있는가 — 녹음이 없을 때의 2순위 */
+  ttsOk: boolean
   state: AppState
   rng: Rng
 }
@@ -56,6 +58,7 @@ function buildPick(item: QuizItem, ctx: BuildCtx): Exercise | null {
     prompt: item.text,
     promptReading: item.reading,
     promptAudio: hasAudio(item, ctx.audioOk) ? item.audio : undefined,
+    promptSpeak: item.text,
     options: options(item.meaning, distractors, ctx.rng),
     answer: item.meaning,
     srsKeys: [item.id],
@@ -80,7 +83,7 @@ export function buildMatch(items: QuizItem[]): Exercise | null {
 
 function buildBank(item: QuizItem, ctx: BuildCtx, audioOnly = false): Exercise | null {
   if (item.type !== 'sentence') return null
-  if (audioOnly && !hasAudio(item, ctx.audioOk)) return null
+  if (audioOnly && !hasSound(item, ctx.audioOk, ctx.ttsOk)) return null
 
   const { tiles } = tokenize(item, ctx.vocab)
   if (tiles.length < 2) return null
@@ -107,7 +110,8 @@ function buildBank(item: QuizItem, ctx: BuildCtx, audioOnly = false): Exercise |
     kind: 'bank',
     question: audioOnly ? '🔊 잘 듣고 문장을 조립하세요' : '단어를 조립해 문장을 완성하세요',
     prompt: audioOnly ? item.text : item.meaning,
-    promptAudio: audioOnly ? item.audio : undefined,
+    promptAudio: audioOnly && hasAudio(item, ctx.audioOk) ? item.audio : undefined,
+    promptSpeak: audioOnly ? item.text : undefined,
     audioOnly: audioOnly || undefined,
     tiles: shuffle([...tiles, ...extras], ctx.rng),
     answer: tiles,
@@ -185,7 +189,7 @@ function buildType(item: QuizItem): Exercise | null {
 // ── 듣기 ─────────────────────────────────────────────────
 
 function buildListen(item: QuizItem, ctx: BuildCtx): Exercise | null {
-  if (!hasAudio(item, ctx.audioOk)) return null
+  if (!hasSound(item, ctx.audioOk, ctx.ttsOk)) return null
 
   if (item.type === 'sentence') {
     return buildBank(item, ctx, true) // 듣고 조립
@@ -196,7 +200,8 @@ function buildListen(item: QuizItem, ctx: BuildCtx): Exercise | null {
     kind: 'pick',
     question: '🔊 잘 듣고 알맞은 단어를 고르세요',
     prompt: item.text,
-    promptAudio: item.audio,
+    promptAudio: hasAudio(item, ctx.audioOk) ? item.audio : undefined,
+    promptSpeak: item.text,
     audioOnly: true,
     options: options(item.text, distractors, ctx.rng),
     answer: item.text,

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Unit } from '../types'
 import type { AppState } from '../lib/storage'
+import { ttsAvailable } from '../lib/speak'
 import {
   ALL_KINDS,
   KIND_LABEL,
@@ -53,7 +54,7 @@ export default function QuizScopePicker({ books, state, choices, audioOk, onStar
 
   const selected = choices[pick]
   const available = useMemo(
-    () => countAvailable(collectItems(books, selected.scope, state), audioOk),
+    () => countAvailable(collectItems(books, selected.scope, state), audioOk, ttsAvailable()),
     [books, selected, state, audioOk]
   )
 
