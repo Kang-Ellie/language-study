@@ -40,17 +40,24 @@ export function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   )
 }
 
-/** 단어 | 책 읽기 — 스터디 두 개를 오가는 스위처 */
-export function StudySwitcher({ kind, onKind }: { kind: StudyKind; onKind: (k: StudyKind) => void }) {
+/** 오늘 10개 | 단어 | 책 읽기 */
+export type TodayView = 'ten' | StudyKind
+
+const VIEW_LABEL: Record<TodayView, string> = {
+  ten: '오늘 10개',
+  word: '단어',
+  reading: '책 읽기',
+}
+
+export function StudySwitcher({ view, onView }: { view: TodayView; onView: (v: TodayView) => void }) {
   return (
-    <div className="switcher" role="tablist" aria-label="스터디">
-      <span className="switcher-thumb" data-at={kind} aria-hidden="true" />
-      <button role="tab" aria-selected={kind === 'word'} onClick={() => onKind('word')}>
-        단어
-      </button>
-      <button role="tab" aria-selected={kind === 'reading'} onClick={() => onKind('reading')}>
-        책 읽기
-      </button>
+    <div className="switcher three" role="tablist" aria-label="스터디">
+      <span className="switcher-thumb" data-at={view} aria-hidden="true" />
+      {(Object.keys(VIEW_LABEL) as TodayView[]).map((v) => (
+        <button key={v} role="tab" aria-selected={view === v} onClick={() => onView(v)}>
+          {VIEW_LABEL[v]}
+        </button>
+      ))}
     </div>
   )
 }

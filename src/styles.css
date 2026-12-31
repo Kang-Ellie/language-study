@@ -219,6 +219,27 @@ button {
   transform: translateX(100%);
 }
 
+/* 3칸짜리 — 오늘 10개 | 단어 | 책 읽기 */
+.switcher.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.switcher.three .switcher-thumb {
+  width: calc(33.333% - 2px);
+}
+
+.switcher.three .switcher-thumb[data-at='word'] {
+  transform: translateX(100%);
+}
+
+.switcher.three .switcher-thumb[data-at='reading'] {
+  transform: translateX(200%);
+}
+
+.switcher.three button {
+  font-size: 13px;
+}
+
 .switcher button {
   position: relative;
   min-height: 38px;
@@ -3933,4 +3954,117 @@ h3 {
   gap: 6px;
   margin-top: 8px;
   flex-wrap: wrap;
+}
+
+/* ══════════════════════════════════════════════════════════
+   오늘 볼 10개
+   ══════════════════════════════════════════════════════════ */
+
+.ten-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.ten-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 9px;
+  align-items: baseline;
+  padding: 11px 2px;
+  border-top: 1px solid var(--line);
+}
+
+.ten-row:first-child {
+  border-top: none;
+}
+
+/* 줄 전체를 누를 수 있게 투명한 버튼을 덮는다. 안쪽 글자는 선택도 되어야 하므로
+   버튼을 아래 깔고 내용에 pointer-events 를 주지 않는다 */
+.ten-hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  border-radius: 8px;
+}
+
+.ten-hit:active {
+  background: var(--surface-2);
+}
+
+.why {
+  grid-row: 1 / 3;
+  align-self: center;
+  min-width: 46px;
+  padding: 3px 0;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+.why-due {
+  color: var(--seal);
+  background: var(--seal-soft);
+}
+
+.why-saved {
+  color: var(--sage);
+  background: var(--sage-soft);
+}
+
+.why-new {
+  color: var(--ink-3);
+  background: var(--surface-2);
+}
+
+.ten-text,
+.ten-mean {
+  pointer-events: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ten-reading {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  letter-spacing: 0.01em;
+}
+
+.ten-hanzi {
+  font-family: var(--hz);
+  font-size: 21px;
+  color: var(--ink);
+}
+
+.ten-mean {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* 동그라미·밑줄은 내가 표시한 것 — 목록에서도 그대로 보여야 한다 */
+.ten-row.mark-circle .ten-hanzi {
+  box-shadow: inset 0 -2px 0 rgba(184, 58, 45, 0.28);
+  border-radius: 3px;
+}
+
+.ten-row.mark-underline .ten-hanzi {
+  text-decoration: underline;
+  text-decoration-color: rgba(75, 110, 89, 0.55);
+  text-underline-offset: 3px;
+}
+
+.today-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.today-actions .btn {
+  min-height: 50px;
 }

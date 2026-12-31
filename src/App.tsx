@@ -6,10 +6,11 @@ import { defaultRequest, type QuizRequest } from './lib/quiz'
 import { booksOfLang, getAllBooks } from './lib/books'
 import { currentMember, loadMembers, loadSession, saveSession } from './lib/auth'
 import { ensureRoom, newRoom, roleOf, roomsOf, setCurrentRoom } from './lib/rooms'
-import { ACTIVE_LANG, loadReadingBooks, type DropWord, type StudyKind } from './lib/study'
+import { ACTIVE_LANG, loadReadingBooks, type DropWord } from './lib/study'
 import LoginGate from './components/auth/LoginGate'
 import AdminPanel from './components/auth/AdminPanel'
-import { StudySwitcher, TabBar, TopBar, type Tab } from './components/shell/Chrome'
+import { StudySwitcher, TabBar, TopBar, type Tab, type TodayView } from './components/shell/Chrome'
+import TodayTen from './components/today/TodayTen'
 import RoomSwitcher from './components/shell/RoomSwitcher'
 import NewRoomModal from './components/shell/NewRoomModal'
 import RoomSettings from './components/shell/RoomSettings'
@@ -39,10 +40,11 @@ export default function App({ report }: { report?: MigrationReport }) {
   const [state, setState] = useState<AppState>(loadState)
   const [session, setSession] = useState(loadSession)
   const [tab, setTab] = useState<Tab>('today')
-  const [kind, setKind] = useState<StudyKind>('word')
   const [readingBook, setReadingBook] = useState('rb-1')
   /** 전환기에서 고른 책. 비어 있으면 방의 첫 책을 쓴다 */
   const [pickedBook, setPickedBook] = useState<string | null>(null)
+  /** 오늘 탭 안의 화면. 기본은 모아보기 */
+  const [view, setView] = useState<TodayView>('ten')
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [ver, setVer] = useState(0) // localStorage 변경을 리액트에 알리는 신호
   const [toastMsg, setToastMsg] = useState('')
@@ -322,9 +324,22 @@ export default function App({ report }: { report?: MigrationReport }) {
         onBook={setRoomBookId}
         onNewRoom={() => setShowNewRoom(true)}
       />
-      {tab === 'today' && <StudySwitcher kind={kind} onKind={setKind} />}
+      {tab === 'today' && <StudySwitcher view={view} onView={setView} />}
 
-      {tab === 'today' && kind === 'word' && (
+      {tab === 'today' && view === 'ten' && room && (
+        <TodayTen
+          key={`t-${ver}-${room.id}`}
+          books={roomBooks}
+          roomName={room.name}
+          state={state}
+          roomId={room.id}
+          userId={viewer.id}
+          nameOf={nameOf}
+          onQuiz={(req) => startQuiz(req, null)}
+        />
+      )}
+
+      {tab === 'today' && view === 'word' && (
         <WordToday
           key={`w-${ver}`}
           viewer={viewer}
@@ -337,7 +352,7 @@ export default function App({ report }: { report?: MigrationReport }) {
         />
       )}
 
-      {tab === 'today' && kind === 'reading' && (
+      {tab === 'today' && view === 'reading' && (
         <ReadingToday
           key={`r-${ver}-${readingBook}`}
           viewer={viewer}
@@ -358,7 +373,7 @@ export default function App({ report }: { report?: MigrationReport }) {
           onOpenBook={(bookId) => setOverlay({ name: 'book', bookId })}
           onOpenReading={(bookId) => {
             setReadingBook(bookId)
-            setKind('reading')
+            setView('reading')
             setTab('today')
           }}
         />
