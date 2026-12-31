@@ -14,6 +14,7 @@ import StudyLogTimeline from './StudyLogTimeline'
 import HintToggle from './reading/HintToggle'
 import type { Hint } from './reading/TonedText'
 import WordSheet, { type SheetItem } from './word/WordSheet'
+import WriteDrill from './learn/WriteDrill'
 
 interface Props {
   books: Unit[]
@@ -31,8 +32,6 @@ interface Props {
   roomId: string
   userId: string
   nameOf?: (memberId: string) => string
-  /** 바텀시트의 `3단계 쓰기 연습 →` */
-  onWrite?: (text: string) => void
 }
 
 const HINT_KEY = 'language-study-hint-v1'
@@ -52,7 +51,6 @@ export default function ChapterPage({
   roomId,
   userId,
   nameOf,
-  onWrite,
 }: Props) {
   const sections = chapter.sections
   const chapterNo = book.lessons.findIndex((l) => l.id === chapter.id) + 1
@@ -64,6 +62,7 @@ export default function ChapterPage({
   const [hint, setHint] = useState<Hint>(() => (localStorage.getItem(HINT_KEY) as Hint) || 'pinyin')
   const [showOthers, setShowOthers] = useState(() => localStorage.getItem(OTHERS_KEY) === '1')
   const [picked, setPicked] = useState<SheetItem | null>(null)
+  const [writing, setWriting] = useState<string | null>(null)
 
   function chooseHint(h: Hint) {
     setHint(h)
@@ -173,10 +172,12 @@ export default function ChapterPage({
           userId={userId}
           nameOf={nameOf}
           showOthers={showOthers}
-          onWrite={onWrite}
+          onWrite={setWriting}
           onClose={() => setPicked(null)}
         />
       )}
+
+      {writing && <WriteDrill text={writing} onClose={() => setWriting(null)} />}
 
       {showPicker && (
         <QuizScopePicker

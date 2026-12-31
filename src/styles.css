@@ -18,7 +18,7 @@
   --seal-soft: #f6ebe8;
   --sage: #4b6e59;
   --sage-soft: #ecf1ed;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: var(--ease);
   --kr: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --hz: 'Hahmlet', 'Noto Serif SC', 'Songti SC', serif;
   --num: 'Bodoni Moda', 'Didot', Georgia, serif;
@@ -2993,7 +2993,7 @@ h3 {
 .code-box {
   margin-top: 12px;
   padding: 12px;
-  background: var(--paper-2);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -3017,7 +3017,7 @@ h3 {
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: var(--ink-1);
+  color: var(--ink);
   user-select: all;
 }
 
@@ -3128,18 +3128,18 @@ h3 {
   border: 0;
   padding: 0;
   background: rgba(31, 29, 26, 0.38);
-  animation: sheet-fade 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheet-fade 0.2s var(--ease);
 }
 
 .sheet {
   position: relative;
-  background: var(--card);
+  background: var(--surface);
   border-radius: 18px 18px 0 0;
   border-top: 1px solid var(--line);
   padding: 8px 18px calc(18px + env(safe-area-inset-bottom));
   max-height: 86vh;
   overflow-y: auto;
-  animation: sheet-up 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheet-up 0.3s var(--ease);
 }
 
 @keyframes sheet-up {
@@ -3208,10 +3208,10 @@ h3 {
 
 .sheet-hanzi {
   display: block;
-  font-family: var(--serif-cjk, 'Hahmlet'), serif;
+  font-family: var(--hz);
   font-size: 30px;
   line-height: 1.25;
-  color: var(--ink-1);
+  color: var(--ink);
   /* 긴 단어가 소리 버튼을 밀어내지 않게 */
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -3226,7 +3226,7 @@ h3 {
 .sheet-meaning {
   margin: 10px 0 0;
   font-size: 15px;
-  color: var(--ink-1);
+  color: var(--ink);
 }
 
 .sheet-src {
@@ -3261,7 +3261,7 @@ h3 {
 .sheet-confuse {
   margin-top: 14px;
   padding: 11px 12px;
-  background: var(--paper-2);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -3284,7 +3284,7 @@ h3 {
   place-items: center;
   width: 30px;
   height: 30px;
-  font-family: var(--serif-cjk, 'Hahmlet'), serif;
+  font-family: var(--hz);
   font-size: 17px;
   font-weight: 400;
   background: #fff;
@@ -3319,7 +3319,7 @@ h3 {
   min-height: 44px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: var(--card);
+  background: var(--surface);
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 500;
@@ -3382,7 +3382,7 @@ h3 {
   gap: 3px;
   padding: 3px;
   margin-bottom: 12px;
-  background: var(--paper-2);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -3395,12 +3395,12 @@ h3 {
   color: var(--ink-3);
   font-size: 12.5px;
   font-weight: 500;
-  transition: background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background 0.18s var(--ease);
 }
 
 .hint-toggle button[aria-pressed='true'] {
-  background: var(--card);
-  color: var(--ink-1);
+  background: var(--surface);
+  color: var(--ink);
   box-shadow: 0 1px 2px rgba(31, 29, 26, 0.06);
 }
 
@@ -3500,7 +3500,7 @@ h3 {
 }
 
 .tt-hanzi {
-  font-family: var(--serif-cjk, 'Hahmlet'), serif;
+  font-family: var(--hz);
 }
 
 /* 본문 아래 켜고 끄는 줄 토글 (다른 멤버 메모 보기 등).
@@ -3523,4 +3523,189 @@ h3 {
   flex: none;
   accent-color: var(--seal);
   margin: 0;
+}
+
+/* ══════════════════════════════════════════════════════════
+   田字格 쓰기 연습
+   ══════════════════════════════════════════════════════════ */
+
+.drill-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow-y: auto;
+}
+
+.drill {
+  padding: 18px 18px calc(24px + env(safe-area-inset-bottom));
+  max-width: 420px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.drill-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.drill-title {
+  margin: 2px 0 0;
+  font-family: var(--hz);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.drill-count {
+  margin-left: 9px;
+  font-family: var(--kr);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.drill-strokes {
+  margin: -6px 0 12px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* ── 田字格 한 칸 ────────────────────────────────────────
+   가운데 십자 점선은 글자의 중심을 잡으라는 안내다. 연습장 칸과 같은 것이라
+   실선이 아니라 점선이어야 한다 — 실선이면 획으로 보인다. */
+
+.tz {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  background: #fff;
+  border: 1.5px solid #d8cfc2;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  /* 손가락으로 그을 때 화면이 같이 스크롤되지 않게 */
+  touch-action: none;
+}
+
+.tz::before,
+.tz::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+/* 가로 점선 */
+.tz::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed rgba(184, 58, 45, 0.3);
+}
+
+/* 세로 점선 */
+.tz::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed rgba(184, 58, 45, 0.3);
+}
+
+.tz-ghost,
+.tz-print {
+  font-family: var(--hz);
+  font-size: min(48vw, 190px);
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* 따라쓰기용 흐린 글자 — 덧쓴 획이 위에 보여야 하므로 아주 연하게 */
+.tz-ghost {
+  color: rgba(31, 29, 26, 0.13);
+}
+
+.tz-print {
+  color: var(--ink);
+}
+
+.tz-empty {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.tz canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tz img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.drill-pad {
+  margin-bottom: 16px;
+}
+
+/* ── 나란히 비교 ────────────────────────────────────────── */
+
+.drill-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.drill-compare figure {
+  margin: 0;
+}
+
+.drill-compare figcaption {
+  margin-top: 7px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* 작은 칸에서는 글자도 같이 줄어야 한다 */
+.drill-compare .tz-print {
+  font-size: min(22vw, 92px);
+}
+
+.drill-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.drill-actions .btn {
+  flex: 1;
+  min-height: 48px;
+}
+
+.drill-actions .linkish {
+  flex: none;
+  padding: 0 10px;
+}
+
+.drill-verdict {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.drill-verdict .btn {
+  min-height: 52px;
 }
