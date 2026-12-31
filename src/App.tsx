@@ -5,11 +5,14 @@ import type { MigrationReport } from './lib/migrate'
 import { defaultRequest, type QuizRequest } from './lib/quiz'
 import { booksOfLang, getAllBooks } from './lib/books'
 import { currentMember, loadMembers, loadSession, saveSession } from './lib/auth'
-import { ensureRoom } from './lib/rooms'
+import { ensureRoom, newRoom, roleOf, roomsOf, setCurrentRoom } from './lib/rooms'
 import { ACTIVE_LANG, loadReadingBooks, type DropWord, type StudyKind } from './lib/study'
 import LoginGate from './components/auth/LoginGate'
 import AdminPanel from './components/auth/AdminPanel'
 import { StudySwitcher, TabBar, TopBar, type Tab } from './components/shell/Chrome'
+import RoomSwitcher from './components/shell/RoomSwitcher'
+import NewRoomModal from './components/shell/NewRoomModal'
+import RoomSettings from './components/shell/RoomSettings'
 import WordToday from './components/word/WordToday'
 import DropEditor from './components/word/DropEditor'
 import ReadingToday from './components/reading/ReadingToday'
@@ -38,6 +41,8 @@ export default function App({ report }: { report?: MigrationReport }) {
   const [tab, setTab] = useState<Tab>('today')
   const [kind, setKind] = useState<StudyKind>('word')
   const [readingBook, setReadingBook] = useState('rb-1')
+  /** 전환기에서 고른 책. 비어 있으면 방의 첫 책을 쓴다 */
+  const [pickedBook, setPickedBook] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [ver, setVer] = useState(0) // localStorage 변경을 리액트에 알리는 신호
   const [toastMsg, setToastMsg] = useState('')
@@ -79,6 +84,18 @@ export default function App({ report }: { report?: MigrationReport }) {
     (id: string) => members.find((m) => m.id === id)?.name ?? '멤버',
     [members]
   )
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const myRooms = useMemo(() => (viewerId ? roomsOf(viewerId) : []), [viewerId, ver])
+  const role = viewerId && room ? roleOf(room.id, viewerId) : null
+  /** 이 방이 쓰는 책만. 라이브러리 전체가 아니라 방이 고른 것 */
+  const roomBooks = useMemo(
+    () => (room ? zhBooks.filter((b) => room.bookIds.includes(b.id)) : []),
+    [room, zhBooks]
+  )
+  const [showNewRoom, setShowNewRoom] = useState(false)
+  // 방을 바꾸면 그 방에 없는 책을 가리키고 있을 수 있다
+  const roomBookId = pickedBook && roomBooks.some((b) => b.id === pickedBook) ? pickedBook : roomBooks[0]?.id ?? null
+  const setRoomBookId = (id: string) => setPickedBook(id)
 
   if (notice.length > 0) {
     return (
@@ -203,6 +220,7 @@ export default function App({ report }: { report?: MigrationReport }) {
         <TopBar title="프로필" onBack={() => setOverlay(null)} />
         <AdminPanel
           viewer={viewer}
+          role={role}
           onAdmin={setAdmin}
           onSignOut={() => {
             setSession(null)
@@ -210,6 +228,19 @@ export default function App({ report }: { report?: MigrationReport }) {
           }}
           toast={toast}
         />
+        {room && (
+          <div className="view pad no-top">
+            <RoomSettings
+              room={room}
+              role={role}
+              viewerId={viewer.id}
+              members={members}
+              library={zhBooks}
+              onChange={refresh}
+              toast={toast}
+            />
+          </div>
+        )}
         <Toast msg={toastMsg} />
       </div>
     )
@@ -278,6 +309,19 @@ export default function App({ report }: { report?: MigrationReport }) {
   return (
     <div className="app">
       <TopBar right={profileButton} />
+      <RoomSwitcher
+        rooms={myRooms}
+        room={room}
+        role={role}
+        books={roomBooks}
+        bookId={roomBookId}
+        onRoom={(id) => {
+          setCurrentRoom(id)
+          refresh()
+        }}
+        onBook={setRoomBookId}
+        onNewRoom={() => setShowNewRoom(true)}
+      />
       {tab === 'today' && <StudySwitcher kind={kind} onKind={setKind} />}
 
       {tab === 'today' && kind === 'word' && (
@@ -323,6 +367,20 @@ export default function App({ report }: { report?: MigrationReport }) {
       {tab === 'log' && <LogTab key={`l-${ver}`} viewer={viewer} members={members} />}
 
       <TabBar tab={tab} onTab={setTab} />
+
+      {showNewRoom && (
+        <NewRoomModal
+          library={zhBooks}
+          onClose={() => setShowNewRoom(false)}
+          onCreate={(name, bookIds) => {
+            const made = newRoom(name, viewer.id, bookIds)
+            setCurrentRoom(made.id)
+            setShowNewRoom(false)
+            refresh()
+            toast(`${made.name} 을 만들었어요`)
+          }}
+        />
+      )}
       <Toast msg={toastMsg} />
     </div>
   )

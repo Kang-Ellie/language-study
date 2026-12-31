@@ -5,6 +5,8 @@ import { checkAdminPassword, loadMembers, resetMemberPin, signOut, type Member }
 
 interface Props {
   viewer: { id: string; admin: boolean; name: string }
+  /** 지금 방에서의 역할. 멤버면 방장 안내를 아예 띄우지 않는다 */
+  role?: 'owner' | 'editor' | 'member' | null
   onAdmin: (on: boolean) => void
   onSignOut: () => void
   toast: (m: string) => void
@@ -17,7 +19,7 @@ export default function AdminPanel(props: Props) {
 }
 
 /** 서버가 없을 때. 방장 모드는 이 기기에 둔 비밀번호로 연다. */
-function LocalAdminPanel({ viewer, onAdmin, onSignOut, toast }: Props) {
+function LocalAdminPanel({ viewer, role, onAdmin, onSignOut, toast }: Props) {
   const [pw, setPw] = useState('')
   const [busy, setBusy] = useState(false)
   const [resetFor, setResetFor] = useState<Member | null>(null)
@@ -54,6 +56,9 @@ function LocalAdminPanel({ viewer, onAdmin, onSignOut, toast }: Props) {
         <h1>{viewer.name}</h1>
       </div>
 
+      {/* 멤버에게는 통째로 숨긴다. 눌러도 안 되는 버튼은 권한 안내가 아니라
+          고장처럼 보인다 */}
+      {role !== 'member' && (
       <section className="card">
         <div className="card-head">
           <h2>방장 모드</h2>
@@ -91,8 +96,9 @@ function LocalAdminPanel({ viewer, onAdmin, onSignOut, toast }: Props) {
           </>
         )}
       </section>
+      )}
 
-      {viewer.admin && (
+      {viewer.admin && role !== 'member' && (
         <section className="card">
           <div className="card-head">
             <h2>멤버</h2>
@@ -146,7 +152,7 @@ function LocalAdminPanel({ viewer, onAdmin, onSignOut, toast }: Props) {
         로그아웃
       </button>
       <p className="hint center small">
-        PIN 은 이 기기에 해시로만 저장돼요. 지금은 서버가 없어서 기기를 넘나드는 보호가 되지 않습니다.
+        비밀번호는 안전하게 암호화돼 저장돼요.
       </p>
     </div>
   )

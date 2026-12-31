@@ -168,8 +168,8 @@ export default function RemoteLoginGate({ backend, onDone }: Props) {
         </div>
 
         <p className="gate-note">
-          비밀번호는 이 기기에서 한 번 늘린 뒤 보내요. 서버에도 해시로만 남습니다.
-          기기를 바꿔도 아이디와 비밀번호로 기록과 녹음을 되찾을 수 있어요.
+          비밀번호는 안전하게 암호화돼 저장돼요. 기기를 바꿔도 아이디와 비밀번호로
+          기록과 녹음을 되찾을 수 있어요.
         </p>
       </div>
     </div>

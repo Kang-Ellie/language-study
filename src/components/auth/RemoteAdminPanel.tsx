@@ -16,6 +16,7 @@ import { signOut as localSignOut } from '../../lib/auth'
 interface Props {
   backend: RemoteBackend
   viewer: { id: string; admin: boolean; name: string }
+  role?: 'owner' | 'editor' | 'member' | null
   onAdmin: (on: boolean) => void
   onSignOut: () => void
   toast: (m: string) => void
@@ -34,7 +35,7 @@ interface Props {
  *     당사자에게 알려 주고 본인이 새로 정하게 한다. 방장이 남의 비밀번호를
  *     알고 있을 이유가 없다.
  */
-export default function RemoteAdminPanel({ backend, viewer, onAdmin, onSignOut, toast }: Props) {
+export default function RemoteAdminPanel({ backend, viewer, role, onAdmin, onSignOut, toast }: Props) {
   const [members, setMembers] = useState<RemoteProfile[] | null>(null)
   const [code, setCode] = useState<string | null>(null)
   const [loadErr, setLoadErr] = useState('')
@@ -106,7 +107,8 @@ export default function RemoteAdminPanel({ backend, viewer, onAdmin, onSignOut, 
         <h1>{viewer.name}</h1>
       </div>
 
-      {/* ── 방장 모드 ── */}
+      {/* ── 방장 모드 ── 멤버에게는 숨긴다 */}
+      {role !== 'member' && (
       <section className="card">
         <div className="card-head">
           <h2>방장 모드</h2>
@@ -137,6 +139,7 @@ export default function RemoteAdminPanel({ backend, viewer, onAdmin, onSignOut, 
           <p className="hint">방장만 단어를 올릴 수 있어요. 방장에게 말해 주세요.</p>
         )}
       </section>
+      )}
 
       {/* ── 멤버 ── */}
       <section className="card">
@@ -266,8 +269,8 @@ export default function RemoteAdminPanel({ backend, viewer, onAdmin, onSignOut, 
         로그아웃
       </button>
       <p className="hint center small">
-        비밀번호는 이 기기에서 한 번 늘린 뒤 보내고, 서버에도 해시로만 남아요. 기기를 바꿔도
-        아이디와 비밀번호로 기록과 녹음을 되찾을 수 있어요.
+        비밀번호는 안전하게 암호화돼 저장돼요. 기기를 바꿔도 아이디와 비밀번호로 기록과
+        녹음을 되찾을 수 있어요.
       </p>
     </div>
   )

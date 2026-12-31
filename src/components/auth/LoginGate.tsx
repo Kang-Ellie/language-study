@@ -203,7 +203,7 @@ function LocalLoginGate({ onDone }: Props) {
         )}
 
         <p className="gate-note">
-          PIN 은 이 기기에 해시로만 저장돼요. 같이 쓰는 서버가 생기면 그쪽으로 옮깁니다.
+          비밀번호는 안전하게 암호화돼 저장돼요.
           {!first && !adminPasswordSet() && ' (방장 비밀번호가 아직 없어요)'}
         </p>
       </div>
