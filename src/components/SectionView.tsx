@@ -2,6 +2,9 @@ import type { Lesson, Section, Unit } from '../types'
 import type { AppState } from '../lib/storage'
 import { sectionHasContent, sectionMastery } from '../lib/progress'
 import { playMp3 } from '../lib/audio'
+import { noteOf } from '../lib/notes'
+import type { SheetItem } from './word/WordSheet'
+import TonedText, { type Hint } from './reading/TonedText'
 import ImageThumb from './ImageThumb'
 
 /** 얇은 단색 스피커 — 이모지 대신 쓴다 */
@@ -20,10 +23,30 @@ interface Props {
   audioOk: Set<string>
   /** 숙달도를 함께 보여줄지 (학습 화면 O, 훑어보기 X) */
   state?: AppState
+  /**
+   * 단어·문장을 탭했을 때. 넘기면 줄이 눌리는 것이 되고, 안 넘기면 읽기 전용이다.
+   * (편집 미리보기처럼 탭할 이유가 없는 화면도 있다)
+   */
+  onPick?: (item: SheetItem) => void
+  /** 내 표시(동그라미·밑줄)를 줄에 그리려면 둘 다 필요하다 */
+  roomId?: string
+  userId?: string
+  /** 본문 위에 병음을 띄울지, 성조만 그릴지, 끌지 */
+  hint?: Hint
 }
 
 /** 소단원 하나 — 본문 · 문장 · 새단어 · 문법 · 첨부 이미지 */
-export default function SectionView({ book, chapter, section, audioOk, state }: Props) {
+export default function SectionView({
+  book,
+  chapter,
+  section,
+  audioOk,
+  state,
+  onPick,
+  roomId,
+  userId,
+  hint = 'pinyin',
+}: Props) {
   const lang = book.lang
   const scope = { bookId: book.id, lang }
 
@@ -38,6 +61,27 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
   }
 
   const mastery = state ? sectionMastery(book, chapter, section, state) : null
+
+  // 내가 그어 둔 표시를 줄에 입힌다. 방·사람을 모르면 아무것도 안 그린다.
+  const markOf = (id: string) =>
+    roomId && userId ? noteOf(roomId, userId, id).mark : 'none'
+
+  /**
+   * 줄 전체를 덮는 투명 버튼.
+   *
+   * 줄 자체를 <button> 으로 바꾸지 않는 이유: 안에 소리 버튼이 들어 있어서
+   * 버튼 안의 버튼이 된다 — 유효하지 않은 마크업이고, 소리만 누르려 해도
+   * 바깥 버튼이 같이 눌린다. 깔아 두고 소리 버튼만 위로 올린다.
+   */
+  const Hit = ({ item }: { item: SheetItem }) =>
+    onPick ? (
+      <button
+        type="button"
+        className="vrow-hit"
+        aria-label={`${item.text} 자세히 보기`}
+        onClick={() => onPick(item)}
+      />
+    ) : null
 
   const Speaker = ({ file, label }: { file?: string; label?: string }) =>
     file && audioOk.has(file) ? (
@@ -71,7 +115,9 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
               <button className="spk inline" onClick={() => playMp3(scope, section.passageAudio!)}>{SPK} 전체 듣기</button>
             )}
           </div>
-          <p className="passage-text">{section.passageText}</p>
+          <p className="passage-text">
+            <TonedText text={section.passageText} hint={hint} textClass="tt-hanzi" />
+          </p>
           {section.passageTranslation && <p className="passage-translation">{section.passageTranslation}</p>}
         </div>
       )}
@@ -81,11 +127,17 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
           <div className="content-kind">문장별 보기</div>
           {section.passages.map((p) => (
             <div key={p.id}>
-              <div className="vrow">
+              <div className={`vrow ${onPick ? 'tappable' : ''} mark-${markOf(p.id)}`}>
+                <Hit item={{ id: p.id, text: p.text, reading: p.reading, meaning: p.meaning, audio: p.audio, tip: p.tip }} />
                 <Speaker file={p.audio} label="선생님 녹음" />
                 <div className="vtext">
-                  {p.reading && <span className="vreading">{p.reading}</span>}
-                  <span className="vmain">{p.text}</span>
+                  <TonedText
+                    text={p.text}
+                    reading={p.reading}
+                    hint={hint}
+                    readingClass="vreading"
+                    textClass="vmain"
+                  />
                 </div>
                 <div className="vmean">{p.meaning}</div>
               </div>
@@ -100,11 +152,17 @@ export default function SectionView({ book, chapter, section, audioOk, state }: 
           <div className="content-kind">새 단어</div>
           {section.words.map((w) => (
             <div key={w.id}>
-              <div className="vrow">
+              <div className={`vrow ${onPick ? 'tappable' : ''} mark-${markOf(w.id)}`}>
+                <Hit item={{ id: w.id, text: w.text, reading: w.reading, meaning: w.meaning, audio: w.audio, example: w.example, tip: w.note }} />
                 <Speaker file={w.audio} />
                 <div className="vtext">
-                  {w.reading && <span className="vreading">{w.reading}</span>}
-                  <span className="vmain">{w.text}</span>
+                  <TonedText
+                    text={w.text}
+                    reading={w.reading}
+                    hint={hint}
+                    readingClass="vreading"
+                    textClass="vmain"
+                  />
                   {w.pos && <span className="vpos">{w.pos}</span>}
                 </div>
                 <div className="vmean">{w.meaning}</div>

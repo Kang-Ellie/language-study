@@ -5,6 +5,7 @@ import type { MigrationReport } from './lib/migrate'
 import { defaultRequest, type QuizRequest } from './lib/quiz'
 import { booksOfLang, getAllBooks } from './lib/books'
 import { currentMember, loadMembers, loadSession, saveSession } from './lib/auth'
+import { ensureRoom } from './lib/rooms'
 import { ACTIVE_LANG, loadReadingBooks, type DropWord, type StudyKind } from './lib/study'
 import LoginGate from './components/auth/LoginGate'
 import AdminPanel from './components/auth/AdminPanel'
@@ -65,6 +66,19 @@ export default function App({ report }: { report?: MigrationReport }) {
 
   const me = session ? currentMember() : null
   const viewer = me ? { id: me.id, admin: !!session?.admin, name: me.name } : null
+
+  // 지금 보고 있는 방. 개인 필기·출석·권한이 전부 여기에 매달린다.
+  const viewerId = viewer?.id
+  const room = useMemo(
+    () => (viewerId ? ensureRoom(viewerId, zhBooks.map((b) => b.id)) : null),
+    // ver 는 localStorage 가 바뀌었다는 신호다 — eslint 는 외부 저장소를 모른다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [viewerId, zhBooks, ver]
+  )
+  const nameOf = useCallback(
+    (id: string) => members.find((m) => m.id === id)?.name ?? '멤버',
+    [members]
+  )
 
   if (notice.length > 0) {
     return (
@@ -214,6 +228,9 @@ export default function App({ report }: { report?: MigrationReport }) {
         <ChapterPage
           book={book}
           chapter={chapter}
+          roomId={room?.id ?? ''}
+          userId={viewer.id}
+          nameOf={nameOf}
           isDone={state.progress[chapter.id]?.markedDone === true}
           onBack={() => setOverlay({ name: 'book', bookId: book.id })}
           books={zhBooks}

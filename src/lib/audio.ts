@@ -90,14 +90,49 @@ async function resolveUrl(scope: AudioScope, file: string): Promise<string> {
   return folderUrl(scope.lang, file)
 }
 
-/** mp3 재생 (업로드 파일 또는 public/audio/ 폴더) */
-export async function playMp3(scope: AudioScope | string, file: string) {
+/** 지금 울리고 있는 소리. 새로 누르면 앞의 것을 끊는다 — 겹쳐 들리면 못 알아듣는다 */
+let current: HTMLAudioElement | null = null
+
+export function stopMp3() {
+  if (!current) return
+  current.pause()
+  current = null
+}
+
+/**
+ * mp3 재생 (업로드 파일 또는 public/audio/ 폴더).
+ *
+ * `rate` 는 배속이다. preservesPitch 를 켜 두는 이유: 끄면 0.8배속에서 목소리가
+ * 한 옥타브 내려가 성조가 뭉개진다. 받아쓰기하려고 느리게 트는 건데 성조가
+ * 사라지면 아무 소용이 없다.
+ *
+ * 돌려주는 Audio 로 구간 반복을 건다 (책 읽기 화면).
+ */
+export async function playMp3(
+  scope: AudioScope | string,
+  file: string,
+  rate = 1
+): Promise<HTMLAudioElement | null> {
   const s: AudioScope = typeof scope === 'string' ? { lang: scope } : scope
   try {
+    stopMp3()
     const url = await resolveUrl(s, file)
     const a = new Audio(url)
+    a.playbackRate = rate
+    // 표준 이름과 사파리의 옛 이름을 둘 다 세운다
+    type PitchKeeping = HTMLAudioElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean }
+    const p = a as PitchKeeping
+    p.preservesPitch = true
+    p.webkitPreservesPitch = true
+    current = a
+    a.addEventListener('ended', () => {
+      if (current === a) current = null
+    })
     await a.play()
-  } catch {}
+    return a
+  } catch {
+    return null
+  }
 }
 
 /** 이 파일이 어딘가에 실제로 있는지 */

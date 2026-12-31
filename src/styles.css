@@ -3038,3 +3038,489 @@ h3 {
   color: var(--ink-3);
   font-weight: 400;
 }
+
+/* ══════════════════════════════════════════════════════════
+   단어 바텀시트 · 개인 필기 표시
+   ══════════════════════════════════════════════════════════ */
+
+/* 줄을 덮는 투명 버튼. 소리 버튼만 그 위로 올라온다. */
+.vrow.tappable {
+  position: relative;
+  cursor: pointer;
+}
+
+.vrow-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  /* 줄 사이 경계까지 먹으면 옆 줄이 눌린다 */
+  margin: 1px 0;
+  border-radius: 7px;
+}
+
+.vrow.tappable > *:not(.vrow-hit) {
+  position: relative;
+  z-index: 1;
+  /* 글자는 눌러도 밑의 버튼이 받는다 — 드래그로 복사하려 해도 막히지 않게
+     소리 버튼만 예외로 되돌린다 */
+  pointer-events: none;
+}
+
+.vrow.tappable .spk {
+  pointer-events: auto;
+}
+
+.vrow-hit:hover,
+.vrow-hit:focus-visible {
+  background: var(--surface-2);
+}
+
+.vrow-hit:focus-visible {
+  outline: 2px solid var(--seal);
+  outline-offset: -2px;
+}
+
+/* ── 내가 그은 표시 ──────────────────────────────────────
+   종이에 연필로 한 것처럼 보이게. 동그라미는 왼쪽 여백에 작게 찍고,
+   밑줄은 글자 밑에 긋는다. 글자 자체는 건드리지 않는다 — 본문은 공용이다. */
+
+.vrow.mark-circle::before,
+.vrow.mark-underline::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: var(--seal);
+}
+
+.vrow.mark-circle .vmain {
+  box-shadow: inset 0 0 0 1.5px rgba(184, 58, 45, 0.55);
+  border-radius: 999px;
+  padding: 1px 7px;
+  margin: 0 -3px;
+}
+
+.vrow.mark-underline .vmain {
+  background-image: linear-gradient(transparent 76%, rgba(75, 110, 89, 0.5) 76%, rgba(75, 110, 89, 0.5) 92%, transparent 92%);
+}
+
+/* ── 바텀시트 ──────────────────────────────────────────── */
+
+.sheet-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(31, 29, 26, 0.38);
+  animation: sheet-fade 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sheet {
+  position: relative;
+  background: var(--card);
+  border-radius: 18px 18px 0 0;
+  border-top: 1px solid var(--line);
+  padding: 8px 18px calc(18px + env(safe-area-inset-bottom));
+  max-height: 86vh;
+  overflow-y: auto;
+  animation: sheet-up 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet-scrim {
+    animation: none;
+  }
+}
+
+.sheet-grip {
+  display: block;
+  width: 100%;
+  height: 26px;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  position: relative;
+}
+
+/* 보이는 것은 가운데 작은 막대, 누르는 것은 줄 전체 — 44px 규칙을 지키면서
+   생김새는 그대로 둔다 */
+.sheet-grip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 11px;
+  width: 34px;
+  height: 4px;
+  margin-left: -17px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.sheet-grip:focus-visible::before {
+  background: var(--seal);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheet-reading {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+  margin-bottom: 1px;
+}
+
+.sheet-hanzi {
+  display: block;
+  font-family: var(--serif-cjk, 'Hahmlet'), serif;
+  font-size: 30px;
+  line-height: 1.25;
+  color: var(--ink-1);
+  /* 긴 단어가 소리 버튼을 밀어내지 않게 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.spk.big {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.sheet-meaning {
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: var(--ink-1);
+}
+
+.sheet-src {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.sheet-example,
+.sheet-tip {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.sheet-tip {
+  padding-left: 9px;
+  border-left: 2px solid var(--line);
+}
+
+.sheet-label {
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
+/* ── 헷갈리는 글자 ──────────────────────────────────────── */
+
+.sheet-confuse {
+  margin-top: 14px;
+  padding: 11px 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.confuse-row + .confuse-row {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.confuse-chars {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+
+.confuse-chars strong,
+.confuse-chars span {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-family: var(--serif-cjk, 'Hahmlet'), serif;
+  font-size: 17px;
+  font-weight: 400;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink-2);
+}
+
+/* 지금 보고 있는 글자만 인주색으로 — 나머지는 "이것들과 헷갈린다"는 참고 */
+.confuse-chars strong {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+
+.confuse-tip {
+  display: block;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+/* ── 표시 버튼 ──────────────────────────────────────────── */
+
+.sheet-marks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.mark-btn {
+  min-height: 44px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mark-btn[aria-pressed='true'].circle {
+  border-color: var(--seal);
+  background: rgba(184, 58, 45, 0.08);
+  color: var(--seal);
+}
+
+.mark-btn[aria-pressed='true'].underline {
+  border-color: var(--sage);
+  background: rgba(75, 110, 89, 0.1);
+  color: var(--sage);
+}
+
+.sheet-memo {
+  margin-top: 14px;
+}
+
+.sheet-memo textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+.sheet-others {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.other-memo {
+  margin: 0 0 7px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.other-memo strong {
+  margin-right: 7px;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.sheet-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* ══════════════════════════════════════════════════════════
+   성조 표시 · 힌트 토글
+   ══════════════════════════════════════════════════════════ */
+
+.hint-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 12px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.hint-toggle button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hint-toggle button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--ink-1);
+  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.06);
+}
+
+/* ── 성조 획 ─────────────────────────────────────────────
+   ˉ ˊ ˇ ˋ 글자 대신 직접 그린다. 절대 위치라 자리를 차지하지 않으므로
+   한자는 원래 자리에 그대로 있고, 줄 간격도 흔들리지 않는다. */
+
+.tt-toned {
+  /* 획이 들어갈 자리. 줄마다 같은 값이라 글줄이 들쭉날쭉해지지 않는다 */
+  padding-top: 0.82em;
+  display: inline;
+}
+
+.tt-cell {
+  position: relative;
+  display: inline-block;
+}
+
+.tone {
+  position: absolute;
+  left: 50%;
+  top: -0.62em;
+  width: 11px;
+  height: 7px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  /* 연필 자국 — 잉크보다 흐리고 살짝 따뜻하게 */
+  color: rgba(90, 83, 74, 0.72);
+}
+
+.tone::before,
+.tone::after {
+  content: '';
+  position: absolute;
+  height: 1.6px;
+  background: currentColor;
+  border-radius: 1px;
+}
+
+/* 1성 ˉ — 평평하게 */
+.tone.t1::before {
+  left: 0;
+  right: 0;
+  top: 3px;
+}
+
+/* 2성 ˊ — 올라간다 */
+.tone.t2::before {
+  left: 0;
+  right: 0;
+  top: 3px;
+  transform: rotate(-28deg);
+}
+
+/* 4성 ˋ — 내려온다 */
+.tone.t4::before {
+  left: 0;
+  right: 0;
+  top: 3px;
+  transform: rotate(28deg);
+}
+
+/* 3성 ˇ — 두 획이 가운데 아래에서 만난다.
+   둘 다 left:50% 에 원점을 두어 정확히 한 점에서 붙는다 */
+.tone.t3::before {
+  left: 50%;
+  width: 6px;
+  margin-left: -6px;
+  top: 3px;
+  transform-origin: right center;
+  transform: rotate(38deg);
+}
+
+.tone.t3::after {
+  left: 50%;
+  width: 6px;
+  top: 3px;
+  transform-origin: left center;
+  transform: rotate(-38deg);
+}
+
+/* 경성 — 점 하나 */
+.tone.t0::before {
+  left: 50%;
+  width: 2.6px;
+  height: 2.6px;
+  margin-left: -1.3px;
+  top: 2.5px;
+  border-radius: 50%;
+}
+
+.tt-reading {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+}
+
+.tt-hanzi {
+  font-family: var(--serif-cjk, 'Hahmlet'), serif;
+}
+
+/* 본문 아래 켜고 끄는 줄 토글 (다른 멤버 메모 보기 등).
+   기본 체크박스는 터치 영역이 20px 남짓이라 줄 전체를 누를 수 있게 감싼다. */
+.row-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 4px 0 2px;
+  padding: 0 2px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.row-toggle input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--seal);
+  margin: 0;
+}

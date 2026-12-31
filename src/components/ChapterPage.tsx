@@ -11,6 +11,9 @@ import { checkAudioFiles } from '../lib/audio'
 import QuizScopePicker, { type ScopeChoice } from './QuizScopePicker'
 import SectionView from './SectionView'
 import StudyLogTimeline from './StudyLogTimeline'
+import HintToggle from './reading/HintToggle'
+import type { Hint } from './reading/TonedText'
+import WordSheet, { type SheetItem } from './word/WordSheet'
 
 interface Props {
   books: Unit[]
@@ -24,7 +27,16 @@ interface Props {
   onEdit: () => void
   /** 학습 기록이 바뀌었을 때 */
   onLogChange?: () => void
+  /** 지금 보고 있는 방. 개인 필기가 여기에 매달린다 */
+  roomId: string
+  userId: string
+  nameOf?: (memberId: string) => string
+  /** 바텀시트의 `3단계 쓰기 연습 →` */
+  onWrite?: (text: string) => void
 }
+
+const HINT_KEY = 'language-study-hint-v1'
+const OTHERS_KEY = 'language-study-show-others-v1'
 
 export default function ChapterPage({
   books,
@@ -37,12 +49,32 @@ export default function ChapterPage({
   onMarkDone,
   onEdit,
   onLogChange,
+  roomId,
+  userId,
+  nameOf,
+  onWrite,
 }: Props) {
   const sections = chapter.sections
   const chapterNo = book.lessons.findIndex((l) => l.id === chapter.id) + 1
   const lang = book.lang // 오디오·이미지 네임스페이스
   const [audioOk, setAudioOk] = useState<Set<string>>(new Set())
   const [showPicker, setShowPicker] = useState(false)
+  // 힌트와 `다른 멤버 메모 보기`는 기기에 남긴다 — 화면을 옮길 때마다 다시
+  // 고르게 하면 성가시다. 둘 다 보기 설정이라 서버에 둘 이유가 없다.
+  const [hint, setHint] = useState<Hint>(() => (localStorage.getItem(HINT_KEY) as Hint) || 'pinyin')
+  const [showOthers, setShowOthers] = useState(() => localStorage.getItem(OTHERS_KEY) === '1')
+  const [picked, setPicked] = useState<SheetItem | null>(null)
+
+  function chooseHint(h: Hint) {
+    setHint(h)
+    localStorage.setItem(HINT_KEY, h)
+  }
+
+  function toggleOthers() {
+    const next = !showOthers
+    setShowOthers(next)
+    localStorage.setItem(OTHERS_KEY, next ? '1' : '0')
+  }
 
   useEffect(() => {
     const files = lessonAudioFiles(chapter)
@@ -97,9 +129,27 @@ export default function ChapterPage({
           </div>
         )}
 
+        <HintToggle value={hint} onChange={chooseHint} />
+
         {sections.map((section) => (
-          <SectionView key={section.id} book={book} chapter={chapter} section={section} audioOk={audioOk} state={state} />
+          <SectionView
+            key={section.id}
+            book={book}
+            chapter={chapter}
+            section={section}
+            audioOk={audioOk}
+            state={state}
+            hint={hint}
+            roomId={roomId}
+            userId={userId}
+            onPick={setPicked}
+          />
         ))}
+
+        <label className="row-toggle">
+          <input type="checkbox" checked={showOthers} onChange={toggleOthers} />
+          <span>다른 멤버 메모 보기</span>
+        </label>
 
         <div className="chapter-actions">
           <button className="btn primary big" onClick={() => setShowPicker(true)}>
@@ -114,6 +164,19 @@ export default function ChapterPage({
 
         <StudyLogTimeline lang={lang} chapterId={chapter.id} onChange={onLogChange} />
       </div>
+
+      {picked && (
+        <WordSheet
+          item={picked}
+          scope={{ bookId: book.id, lang }}
+          roomId={roomId}
+          userId={userId}
+          nameOf={nameOf}
+          showOthers={showOthers}
+          onWrite={onWrite}
+          onClose={() => setPicked(null)}
+        />
+      )}
 
       {showPicker && (
         <QuizScopePicker
