@@ -3,6 +3,8 @@ import { getAudioBlob } from '../../lib/audioStore'
 import { getImageBlob } from '../../lib/imageStore'
 import { MEDIA_NS } from '../../lib/study'
 import AudioPlayer from './AudioPlayer'
+import { backend } from '../../lib/remote/client'
+import { mediaUrl } from '../../lib/remote/media'
 
 /**
  * IndexedDB 에 저장된 파일을 blob URL 로 바꾼다.
@@ -16,6 +18,17 @@ function useStoredUrl(file: string | undefined, kind: 'audio' | 'image'): string
     if (!file) {
       setUrl(null)
       return
+    }
+    // 서버 경로(`<user_id>/<파일명>`)는 IndexedDB 에 없다. 남이 올린 녹음은
+    // 내 기기에 있을 수가 없으므로, 슬래시가 있으면 서명 주소를 받아 쓴다
+    if (file.includes('/')) {
+      if (!backend) return
+      void mediaUrl(backend, file).then((u) => {
+        if (!dead && u) setUrl(u)
+      })
+      return () => {
+        dead = true
+      }
     }
     const get = kind === 'audio' ? getAudioBlob : getImageBlob
     void get(MEDIA_NS, file).then((blob) => {

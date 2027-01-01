@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { canManageAssignments, type Member } from '../../lib/auth'
 import { today } from '../../lib/storage'
-import { assignOf, loadReadingBooks, streakOf, type ReadingBook } from '../../lib/study'
+import { assignOf, loadReadingBooks, streakOf, type CheckIn, type ReadingBook } from '../../lib/study'
 import CheckInPanel from '../feed/CheckInPanel'
 import MateFeed from '../feed/MateFeed'
 import { StoredAudio, StoredImage } from '../media/StoredAudio'
 import { speak, ttsAvailable } from '../../lib/speak'
+import type { WeekAssign } from '../../lib/remote/assigns'
+import WeekCard from './WeekCard'
 
 interface Props {
   viewer: { id: string; admin: boolean; name: string }
@@ -17,10 +19,32 @@ interface Props {
   onEditAssign: () => void
   /** 본문이 없을 때 멤버가 갈 곳 */
   onGoWords: () => void
+  /** 서버에서 받은 이번 주 과제. 없으면 예전처럼 날짜별 로컬 과제를 본다 */
+  weekAssign?: WeekAssign | null
+  /** 이 책을 올릴 수 있는 사람인가 (담당자 또는 방장) */
+  canUploadWeek?: boolean
+  onWeekUpload?: () => void
+  nameOf?: (id: string) => string
+  /** 서버에서 받은 남들의 인증 */
+  remoteCheckIns?: CheckIn[]
 }
 
 /** 책 읽기 스터디 — 오늘 탭 */
-export default function ReadingToday({ viewer, members, bookId, onBook, refresh, toast, onEditAssign, onGoWords }: Props) {
+export default function ReadingToday({
+  viewer,
+  members,
+  bookId,
+  onBook,
+  refresh,
+  toast,
+  onEditAssign,
+  onGoWords,
+  weekAssign,
+  canUploadWeek = false,
+  onWeekUpload,
+  nameOf,
+  remoteCheckIns,
+}: Props) {
   const books = loadReadingBooks()
   const book: ReadingBook = books.find((b) => b.id === bookId) ?? books[0]
   const assign = assignOf(today(), book.id)
@@ -45,7 +69,36 @@ export default function ReadingToday({ viewer, members, bookId, onBook, refresh,
         ))}
       </div>
 
-      {!assign ? (
+      {weekAssign ? (
+        /* 서버에 이번 주 과제가 있으면 그게 본문이다. 셋이 같은 걸 본다 */
+        <>
+          <WeekCard
+            assign={weekAssign}
+            byName={weekAssign.createdBy && nameOf ? nameOf(weekAssign.createdBy) : undefined}
+            canEdit={canUploadWeek}
+            onEdit={() => onWeekUpload?.()}
+            toast={toast}
+          />
+          <CheckInPanel
+            memberId={viewer.id}
+            memberName={viewer.name}
+            kind="reading"
+            refId={weekAssign.id}
+            what={weekAssign.chapter || '이번 주 범위'}
+            onChange={refresh}
+            toast={toast}
+          />
+          <MateFeed
+            viewer={viewer}
+            members={members}
+            kind="reading"
+            refId={weekAssign.id}
+            onChange={refresh}
+            toast={toast}
+            remote={remoteCheckIns}
+          />
+        </>
+      ) : !assign ? (
         /* 빈 화면에서 할 일을 하나는 주어야 한다. 올릴 수 있는 사람에게는
            올리는 길을, 나머지에게는 지금 할 수 있는 공부를. 예전에는
            "방장이라면 방장 모드를 켜 주세요" 라고만 적어 두었는데, 멤버에게는
@@ -53,7 +106,13 @@ export default function ReadingToday({ viewer, members, bookId, onBook, refresh,
         <div className="empty-day">
           <p className="empty-head">오늘 본문이 아직 안 올라왔어요</p>
           <p className="empty-sub">{book.subtitle}</p>
-          {canManageAssignments(viewer) ? (
+          {canUploadWeek && onWeekUpload ? (
+            /* 담당자에게는 한 주치를 한 번에 올리는 길을 준다 — 실제 운영이
+               날마다가 아니라 월요일에 한 번이다 */
+            <button type="button" className="btn primary big" onClick={onWeekUpload}>
+              이번 주 올리기
+            </button>
+          ) : canManageAssignments(viewer) ? (
             <button type="button" className="btn primary big" onClick={onEditAssign}>
               본문 올리기
             </button>

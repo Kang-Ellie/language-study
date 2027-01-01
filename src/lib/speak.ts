@@ -43,6 +43,23 @@ function chineseVoice(): SpeechSynthesisVoice | null {
   )
 }
 
+/**
+ * 이 기기에 중국어 목소리가 **없는** 게 확실한가.
+ *
+ * 없는 것과 아직 안 불러온 것을 구분한다. 목록이 비어 있으면 아직 로딩
+ * 중일 수 있으므로 false 를 준다 — 앱을 연 직후 "음성이 없어요" 토스트를
+ * 띄우면 사실은 있는데 거짓말을 하는 셈이 된다.
+ *
+ * 목록이 차 있는데 zh 가 하나도 없을 때만 true. 그때는 브라우저가 영어로
+ * 읽어 주는데, 중국어를 영어 발음으로 들으면 배우는 게 아니라 망가진다.
+ */
+export function zhVoiceMissing(): boolean {
+  if (!ttsAvailable()) return true
+  const all = window.speechSynthesis.getVoices()
+  if (all.length === 0) return false
+  return !all.some((v) => v.lang.toLowerCase().replace('_', '-').startsWith('zh'))
+}
+
 export function stopSpeaking() {
   if (ttsAvailable()) window.speechSynthesis.cancel()
 }

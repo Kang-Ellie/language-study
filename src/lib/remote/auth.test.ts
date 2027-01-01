@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RpcError, type RemoteBackend } from './client'
+import { fakeBackend } from './fake'
 import {
   adminResetMember,
   adminSetInviteCode,
@@ -32,7 +33,7 @@ function fakeServer(opts: { inviteCode?: string } = {}) {
   let session: string | null = null
   let bound: string | null = null // 지금 세션이 가리키는 login_id
 
-  const be: RemoteBackend = {
+  const be: RemoteBackend = fakeBackend({
     async ensureSession() {
       if (!session) session = `anon-${rows.size}-${Math.random()}`
     },
@@ -136,7 +137,7 @@ function fakeServer(opts: { inviteCode?: string } = {}) {
           throw new RpcError(`알 수 없는 함수: ${fn}`)
       }
     },
-  }
+  })
 
   // 새 폰 = 익명 계정이 새로 생긴다. 그 계정은 아직 아무 신분도 가리키지 않는다
   // (서버는 auth_user_id 로 찾으므로). 둘 다 비워야 실제와 같아진다.
@@ -303,12 +304,9 @@ describe('잠금과 초기화', () => {
 
 describe('서버가 죽어도 앱은 안 죽는다', () => {
   it('네트워크 예외는 결과로 돌아온다 (throw 하지 않는다)', async () => {
-    const be: RemoteBackend = {
+    const be = fakeBackend({
       async ensureSession() {
         throw new Error('네트워크 연결 없음')
-      },
-      async authUserId() {
-        return null
       },
       async rpc<T>(): Promise<T> {
         throw new Error('unreachable')
@@ -316,8 +314,7 @@ describe('서버가 죽어도 앱은 안 죽는다', () => {
       async list<T>(): Promise<T[]> {
         throw new Error('unreachable')
       },
-      async signOut() {},
-    }
+    })
     const r = await signIn(be, 'sujin', '1234')
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.message).toContain('네트워크 연결 없음')
@@ -326,12 +323,9 @@ describe('서버가 죽어도 앱은 안 죽는다', () => {
 
 describe('오류 문구', () => {
   it('브라우저의 영어 네트워크 오류를 한국어로 바꾼다', async () => {
-    const be: RemoteBackend = {
+    const be = fakeBackend({
       async ensureSession() {
         throw new TypeError('Failed to fetch')
-      },
-      async authUserId() {
-        return null
       },
       async rpc<T>(): Promise<T> {
         throw new Error('unreachable')
@@ -340,7 +334,7 @@ describe('오류 문구', () => {
         throw new Error('unreachable')
       },
       async signOut() {},
-    }
+    })
     const r = await signIn(be, 'sujin', '1234')
     expect(r.ok).toBe(false)
     if (!r.ok) {

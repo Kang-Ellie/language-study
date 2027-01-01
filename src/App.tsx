@@ -5,6 +5,11 @@ import type { MigrationReport } from './lib/migrate'
 import { defaultRequest, type QuizRequest } from './lib/quiz'
 import { booksOfLang, getAllBooks } from './lib/books'
 import { canManageAssignments, currentMember, loadMembers, loadSession, saveSession } from './lib/auth'
+import { OFFLINE, pullAll, pushBookSafe, type SyncState } from './lib/remote/sync'
+import { assignOfWeek, canUpload, mondayOf } from './lib/remote/assigns'
+import WeekUpload from './components/reading/WeekUpload'
+import OwnerPicker from './components/admin/OwnerPicker'
+import { asCheckIns } from './lib/remote/checkins'
 import { ensureRoom, newRoom, roleOf, roomsOf, setCurrentRoom, setRoomBooks } from './lib/rooms'
 import { ACTIVE_LANG, loadReadingBooks, type DropWord } from './lib/study'
 import LoginGate from './components/auth/LoginGate'
@@ -33,6 +38,7 @@ type Overlay =
   | { name: 'profile' }
   | { name: 'book'; bookId: string }
   | { name: 'bookEdit'; bookId?: string }
+  | { name: 'weekUp'; bookId: string; week: string }
   | { name: 'chapter'; bookId: string; chapterId: string }
   | { name: 'quiz'; request: QuizRequest; backTo: Overlay; extraBook?: Unit }
   | { name: 'done'; result: LessonResult; backTo: Overlay }
@@ -65,6 +71,22 @@ export default function App({ report }: { report?: MigrationReport }) {
     setState(loadState())
   }, [])
 
+  // ── 서버에서 받아 오기 ────────────────────────────────
+  // 앱이 켜질 때 한 번. 실패해도 앱을 세우지 않는다 — 지하철에서 열었는데
+  // 책장이 비어 있으면 그날 공부는 없던 일이 된다
+  const [sync, setSync] = useState<SyncState>(OFFLINE)
+  useEffect(() => {
+    let alive = true
+    pullAll().then((s) => {
+      if (!alive) return
+      setSync(s)
+      if (s.online) refresh()
+    })
+    return () => {
+      alive = false
+    }
+  }, [refresh])
+
   // ver 는 localStorage 가 바뀌었다는 신호다 — eslint 는 외부 저장소를 모른다
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const members = useMemo(() => loadMembers(), [ver, session])
@@ -82,6 +104,11 @@ export default function App({ report }: { report?: MigrationReport }) {
     // ver 는 localStorage 가 바뀌었다는 신호다 — eslint 는 외부 저장소를 모른다
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [viewerId, zhBooks, ver]
+  )
+  // 서버에서 받은 남들의 인증. `오늘 함께한 사람`이 실제로 함께하려면 필요하다
+  const remoteCheckIns = useMemo(
+    () => asCheckIns(sync.checkIns, (userId) => userId),
+    [sync.checkIns]
   )
   const nameOf = useCallback(
     (id: string) => members.find((m) => m.id === id)?.name ?? '멤버',
@@ -242,6 +269,21 @@ export default function App({ report }: { report?: MigrationReport }) {
               onChange={refresh}
               toast={toast}
             />
+            {/* 책별 담당자는 방 권한과 따로다. 방장만 세울 수 있다 */}
+            {viewer.admin && roomBooks.length > 0 && (
+              <OwnerPicker
+                books={roomBooks}
+                members={members}
+                owners={sync.owners}
+                onChange={() => void pullAll().then(setSync)}
+                toast={toast}
+              />
+            )}
+            {!sync.online && (
+              <p className="hint">
+                {sync.problem ?? '서버에 연결되어 있지 않아 이 기기에 있는 것만 보여요.'}
+              </p>
+            )}
           </div>
         )}
         <Toast msg={toastMsg} />
@@ -285,6 +327,33 @@ export default function App({ report }: { report?: MigrationReport }) {
   // 교재 편집 — 본문·새 단어를 책 자체에 넣는다.
   // 방장이 올리는 `오늘 본문` 과 다른 것이다. 그쪽은 그날 하루치 과제라
   // 별도 저장소에 들어가고, 예문·퀴즈가 보는 교재에는 안 쌓인다.
+  // 월요일 주간 업로드 — 이 책 담당자만
+  if (overlay?.name === 'weekUp') {
+    const book = zhBooks.find((b) => b.id === overlay.bookId)
+    if (!book || !viewer) {
+      setOverlay(null)
+      return null
+    }
+    return (
+      <div className="app">
+        <WeekUpload
+          key={`wu-${ver}-${overlay.bookId}-${overlay.week}`}
+          book={book}
+          week={overlay.week}
+          userId={viewer.id}
+          existing={assignOfWeek(sync.assigns, book.id, mondayOf(overlay.week))}
+          onDone={() => {
+            void pullAll().then(setSync)
+            setOverlay(null)
+          }}
+          onBack={() => setOverlay(null)}
+          toast={toast}
+        />
+        <Toast msg={toastMsg} />
+      </div>
+    )
+  }
+
   if (overlay?.name === 'bookEdit') {
     const base = overlay.bookId ? allBooks.find((b) => b.id === overlay.bookId) : undefined
     return (
@@ -299,6 +368,16 @@ export default function App({ report }: { report?: MigrationReport }) {
             // 비로소 쓰인다 — 만든 사람은 그걸 알 길이 없다
             if (savedId && room && !room.bookIds.includes(savedId)) {
               setRoomBooks(room.id, [...room.bookIds, savedId])
+            }
+            // 서버에도 올린다. 실패해도 로컬에는 남아 있으므로 저장을 눌렀는데
+            // 아무 데도 안 남는 일은 없다 — 다음에 켤 때 다시 올라간다
+            if (savedId && viewer) {
+              const book = getAllBooks().find((b) => b.id === savedId)
+              if (book) {
+                void pushBookSafe(book, viewer.id).then((problem) => {
+                  if (problem) toast('이 기기에는 저장됐어요. 서버 전송은 나중에 다시 시도해요.')
+                })
+              }
             }
             refresh()
             setOverlay(savedId ? { name: 'book', bookId: savedId } : null)
@@ -374,6 +453,7 @@ export default function App({ report }: { report?: MigrationReport }) {
           refresh={refresh}
           toast={toast}
           onSrs={(apply) => setState((st) => ({ ...st, srs: apply(st.srs) }))}
+          remoteCheckIns={remoteCheckIns}
           onEditDrop={() => setOverlay({ name: 'dropEdit' })}
           onDropQuiz={(words: DropWord[]) => startDropQuiz(words)}
           onQuiz={(req) => startQuiz(req, null)}
@@ -391,6 +471,29 @@ export default function App({ report }: { report?: MigrationReport }) {
           toast={toast}
           onEditAssign={() => setOverlay({ name: 'assignEdit', bookId: readingBook })}
           onGoWords={() => setView('word')}
+          nameOf={nameOf}
+          remoteCheckIns={remoteCheckIns}
+          weekAssign={roomBookId ? assignOfWeek(sync.assigns, roomBookId) : null}
+          canUploadWeek={
+            // 서버가 없으면 주간 업로드는 저장할 곳이 없다. 열어 주면
+            // 다 채우고 저장을 눌렀을 때 실패하므로, 예전 경로로 보낸다
+            !!(
+              sync.online &&
+              roomBookId &&
+              viewer &&
+              canUpload(sync.owners, roomBookId, viewer.id, viewer.admin)
+            )
+          }
+          onWeekUpload={
+            roomBookId
+              ? () =>
+                  setOverlay({
+                    name: 'weekUp',
+                    bookId: roomBookId,
+                    week: mondayOf(new Date()),
+                  })
+              : undefined
+          }
         />
       )}
 

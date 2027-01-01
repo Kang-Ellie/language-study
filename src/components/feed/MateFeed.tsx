@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { mergeCheckIns } from '../../lib/remote/checkins'
 import { canDelete, type Member } from '../../lib/auth'
 import {
   checkInsFor,
@@ -19,6 +20,8 @@ interface Props {
   refId: string
   onChange: () => void
   toast: (m: string) => void
+  /** 서버에서 받은 남들의 인증. 없으면 이 기기 것만 보인다 */
+  remote?: CheckIn[]
 }
 
 function nameOf(members: Member[], id: string): string {
@@ -31,8 +34,10 @@ function nameOf(members: Member[], id: string): string {
  * 인증은 **남긴 것에 따라 다르게 보여준다** — 녹음이면 플레이어, 쓰기면 말풍선, 사진이면 사진.
  * '녹음' 배지를 개수만큼 늘어놓지 않고 `녹음 2개` 한 줄로 적는다.
  */
-export default function MateFeed({ viewer, members, kind, refId, onChange, toast }: Props) {
-  const all = checkInsFor(kind, refId).filter(hasEvidence)
+export default function MateFeed({ viewer, members, kind, refId, onChange, toast, remote }: Props) {
+  // 서버 것과 이 기기 것을 합친다. 같은 인증이면 로컬이 이긴다 — 내가 방금
+  // 올린 건 내 폰에 있고, 서버를 거쳐 돌아오기를 기다릴 이유가 없다
+  const all = mergeCheckIns(checkInsFor(kind, refId), remote ?? []).filter(hasEvidence)
   const others = all.filter((c) => c.memberId !== viewer.id)
 
   if (others.length === 0) {

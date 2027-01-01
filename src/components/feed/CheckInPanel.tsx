@@ -13,6 +13,8 @@ import {
 import { copyText, shareText } from '../../lib/share'
 import Recorder from '../media/Recorder'
 import { StoredAudio, StoredImage } from '../media/StoredAudio'
+import { backend } from '../../lib/remote/client'
+import { pushCheckIn } from '../../lib/remote/checkins'
 
 interface Props {
   memberId: string
@@ -38,8 +40,17 @@ export default function CheckInPanel({ memberId, memberName, kind, refId, what, 
   const done = existing ? hasEvidence(existing) : false
 
   function patch(next: Partial<CheckIn>) {
-    saveCheckIn({ ...mine, ...next })
+    const merged = { ...mine, ...next }
+    saveCheckIn(merged)
     onChange()
+    // 서버로도 올린다. 셋이 서로 들어보려면 내 폰 밖으로 나가야 한다.
+    // 실패해도 로컬에는 남으므로 녹음이 사라지지는 않는다 — 다음에
+    // 무언가를 더 올릴 때 같이 올라간다
+    if (backend) {
+      void pushCheckIn(backend, memberId, merged).catch(() => {
+        toast('이 기기에는 저장됐어요. 서버 전송은 나중에 다시 해볼게요.')
+      })
+    }
   }
 
   async function addImage(e: React.ChangeEvent<HTMLInputElement>) {

@@ -43,8 +43,24 @@ export interface RemoteBackend {
    * `*` 를 보내면 통째로 "permission denied" 가 난다. 막아 둔 게 동작하는 증거다.
    */
   list<T>(table: string, columns: string): Promise<T[]>
+  /** 칸 하나로 거른 읽기. eq 가 없으면 list 와 같다 */
+  where<T>(table: string, columns: string, eq?: Record<string, unknown>): Promise<T[]>
+  /** 넣거나 고치기. onConflict 를 주면 그 칸 기준으로 덮어쓴다 */
+  upsert<T>(table: string, rows: T[], onConflict?: string): Promise<void>
+  remove(table: string, eq: Record<string, unknown>): Promise<void>
+  /** 파일 올리기. 같은 경로면 덮어쓴다 */
+  putFile(path: string, blob: Blob): Promise<void>
+  /**
+   * 잠깐 열리는 재생 주소. 버킷이 비공개라 공개 URL 이 없다.
+   * 링크만 알면 아무나 듣는 상태가 되면 안 된다.
+   */
+  fileUrl(path: string, seconds?: number): Promise<string | null>
+  getFile(path: string): Promise<Blob | null>
   signOut(): Promise<void>
 }
+
+/** 녹음·사진이 들어가는 버킷 (0002) */
+export const MEDIA_BUCKET = 'study-media'
 
 export class RpcError extends Error {
   constructor(
@@ -78,6 +94,44 @@ export function backendOf(client: SupabaseClient): RemoteBackend {
       const { data, error } = await client.from(table).select(columns)
       if (error) throw new RpcError(error.message, error.code)
       return (data ?? []) as T[]
+    },
+    async where<T>(table: string, columns: string, eq?: Record<string, unknown>): Promise<T[]> {
+      let q = client.from(table).select(columns)
+      for (const [k, v] of Object.entries(eq ?? {})) q = q.eq(k, v)
+      const { data, error } = await q
+      if (error) throw new RpcError(error.message, error.code)
+      return (data ?? []) as T[]
+    },
+    async upsert<T>(table: string, rows: T[], onConflict?: string): Promise<void> {
+      if (rows.length === 0) return
+      const { error } = await client
+        .from(table)
+        .upsert(rows as never, onConflict ? { onConflict } : undefined)
+      if (error) throw new RpcError(error.message, error.code)
+    },
+    async remove(table: string, eq: Record<string, unknown>): Promise<void> {
+      let q = client.from(table).delete()
+      for (const [k, v] of Object.entries(eq)) q = q.eq(k, v)
+      const { error } = await q
+      if (error) throw new RpcError(error.message, error.code)
+    },
+    async putFile(path: string, blob: Blob): Promise<void> {
+      const { error } = await client.storage
+        .from(MEDIA_BUCKET)
+        .upload(path, blob, { upsert: true, contentType: blob.type || undefined })
+      if (error) throw new RpcError(error.message)
+    },
+    async fileUrl(path: string, seconds = 3600): Promise<string | null> {
+      const { data, error } = await client.storage
+        .from(MEDIA_BUCKET)
+        .createSignedUrl(path, seconds)
+      if (error) return null
+      return data?.signedUrl ?? null
+    },
+    async getFile(path: string): Promise<Blob | null> {
+      const { data, error } = await client.storage.from(MEDIA_BUCKET).download(path)
+      if (error) return null
+      return data ?? null
     },
     async signOut() {
       await client.auth.signOut()

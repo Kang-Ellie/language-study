@@ -27,6 +27,15 @@ function saveCustomBooks(list: Unit[]) {
   localStorage.setItem(BOOKS_KEY, JSON.stringify(list))
 }
 
+/**
+ * 서버에서 받은 목록으로 캐시를 통째로 맞춘다. 동기화 계층만 쓴다.
+ *
+ * 내장 책과 같은 id 면 덮어쓰기로 동작한다 — getAllBooks() 가 그렇게 합친다.
+ */
+export function replaceCustomBooks(list: Unit[]) {
+  saveCustomBooks(list)
+}
+
 /** 내장 책 + 사용자 책. 같은 id는 사용자 버전이 우선(덮어쓰기), 새 책은 뒤에 추가 */
 export function getAllBooks(): Unit[] {
   const custom = loadCustomBooks()

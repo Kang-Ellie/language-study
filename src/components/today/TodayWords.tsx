@@ -7,9 +7,12 @@ import { WORD_MODES } from '../../lib/quiz'
 import { ttsAvailable } from '../../lib/speak'
 import type { Member } from '../../lib/auth'
 import { canManageAssignments } from '../../lib/auth'
-import { dropItemId, streakOf, todayDrop, type DropWord } from '../../lib/study'
+import { dropItemId, streakOf, todayDrop, type CheckIn, type DropWord } from '../../lib/study'
 import { TEN, WHY_LABEL, todayTen, whyOf } from '../../lib/today'
 import { doneCount, doneIds, toggleDone } from '../../lib/done'
+import { isWeekend, weekReview } from '../../lib/weekly'
+import WeekReview from './WeekReview'
+import { markWrittenAll } from '../../lib/written'
 import { pickExample, sentencesOf } from '../../lib/example'
 import { dueCount, gradeSrs, type Grade } from '../../lib/srs'
 import { noteOf } from '../../lib/notes'
@@ -34,6 +37,8 @@ interface Props {
   /** SRS 반영 — 4단계 버튼이 부른다 */
   onSrs: (apply: (srs: AppState['srs']) => AppState['srs']) => void
   onEditDrop: () => void
+  /** 서버에서 받은 남들의 인증 */
+  remoteCheckIns?: CheckIn[]
   onDropQuiz: (words: DropWord[]) => void
   onQuiz: (req: QuizRequest) => void
 }
@@ -68,6 +73,7 @@ export default function TodayWords({
   toast,
   onSrs,
   onEditDrop,
+  remoteCheckIns,
   onDropQuiz,
   onQuiz,
 }: Props) {
@@ -95,6 +101,15 @@ export default function TodayWords({
   // "쓸데없는 의존성"이라고 하지만, 이게 없으면 체크해도 화면이 안 바뀐다.
   /* eslint-disable-next-line react-hooks/exhaustive-deps */
   const checked = useMemo(() => new Set(doneIds(roomId, userId)), [roomId, userId, tick])
+  // 주말에만 쓰는 값이지만 훅은 조건부로 부를 수 없다. 평일에도 계산은
+  // 하되 화면에 안 붙인다 — 열 개 남짓을 훑는 일이라 값이 싸다
+  const weekly = useMemo(
+    () => weekReview(state, books, roomId, userId),
+    // tick 은 localStorage 가 바뀌었다는 신호다. weekReview 가 doneIds 와
+    // writtenInDates 로 localStorage 를 읽는데 eslint 는 외부 저장소를 모른다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, books, roomId, userId, tick]
+  )
   const done = doneCount(roomId, userId, ten.map((i) => i.id))
   const allDone = ten.length > 0 && done >= ten.length
 
@@ -129,6 +144,25 @@ export default function TodayWords({
           <span>{streakOf(userId) > 0 ? `${streakOf(userId)}일째 쓰는 중` : '오늘 시작해요'}</span>
         </span>
       </div>
+
+      {/* ── 0. 주말 한 주 복습 ── 평일에는 통째로 없다.
+             맨 위에 두는 이유: 주말에 앱을 여는 사람은 "이번 주에 뭘 했더라"를
+             궁금해하지 오늘 치 새 단어를 궁금해하지 않는다 */}
+      {isWeekend() && (
+        <WeekReview
+          items={weekly}
+          toast={toast}
+          onQuiz={(ids) =>
+            onQuiz({
+              scope: { type: 'items', ids },
+              count: ids.length,
+              kinds: ['pick', 'listen'],
+              useSrsWeight: true,
+            })
+          }
+          onWrite={(words) => setWriting(words)}
+        />
+      )}
 
       {/* ── 1. 방장이 올린 단어 ── 없는 날은 이 덩이가 통째로 없다 */}
       {drop ? (
@@ -301,7 +335,15 @@ export default function TodayWords({
         onChange={refresh}
         toast={toast}
       />
-      <MateFeed viewer={viewer} members={members} kind="word" refId={today()} onChange={refresh} toast={toast} />
+      <MateFeed
+        viewer={viewer}
+        members={members}
+        kind="word"
+        refId={today()}
+        onChange={refresh}
+        toast={toast}
+        remote={remoteCheckIns}
+      />
 
       {/* ── 3. 하단 고정 바 ── 목록이 길어 아래까지 내려가도 늘 손에 닿는다 */}
       {ten.length > 0 && (
@@ -325,7 +367,13 @@ export default function TodayWords({
           <button
             type="button"
             className="btn ghost"
-            onClick={() => setWriting(ten.map((i) => i.text))}
+            onClick={() => {
+              // 시작할 때 남긴다. 끝낼 때만 남기면 도중에 닫은 연습이
+              // 사라지는데, 한 글자라도 쓴 단어는 이미 "손에 안 익었다"는
+              // 신호라 주말 복습에 올라와야 한다
+              markWrittenAll(userId, ten.map((i) => i.id))
+              setWriting(ten.map((i) => i.text))
+            }}
           >
             쓰기 연습
           </button>
@@ -347,7 +395,10 @@ export default function TodayWords({
             onSrs((srs) => gradeSrs(srs, picked.id, g))
             setTick((n) => n + 1)
           }}
-          onWrite={(t) => setWriting([t])}
+          onWrite={(t) => {
+            markWrittenAll(userId, [picked.id])
+            setWriting([t])
+          }}
           onClose={() => setPicked(null)}
         />
       )}
