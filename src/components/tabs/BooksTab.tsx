@@ -8,6 +8,8 @@ interface Props {
   state: AppState
   onOpenBook: (bookId: string) => void
   onOpenReading: (bookId: string) => void
+  /** 방장·운영진만. 없으면 버튼을 아예 안 보여 준다 */
+  onNewBook?: () => void
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * 내장 교재 목록에 섞이면 매번 찾아 내려가야 한다. 표지 모서리의 01·02 는
  * 장식이 아니라 스터디 번호다.
  */
-export default function BooksTab({ books, state, onOpenBook, onOpenReading }: Props) {
+export default function BooksTab({ books, state, onOpenBook, onOpenReading, onNewBook }: Props) {
   const reading = loadReadingBooks()
   // 화면에는 중국어만. lang 필드는 남겨 두되 거르고 보여준다.
   const shelf = books.filter((b) => b.lang === ACTIVE_LANG)
@@ -81,6 +83,14 @@ export default function BooksTab({ books, state, onOpenBook, onOpenReading }: Pr
             )
           })}
         </ul>
+      )}
+
+      {/* 교재에 본문·단어를 넣는 곳은 여기 하나다. 방장이 올리는 `오늘 본문` 은
+          그날 하루치 과제라 따로 쌓이고, 예문과 퀴즈는 교재만 본다 */}
+      {onNewBook && (
+        <button type="button" className="btn ghost wide newbook" onClick={onNewBook}>
+          ＋ 새 교재 만들기
+        </button>
       )}
     </div>
   )

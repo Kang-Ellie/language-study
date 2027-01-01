@@ -4618,3 +4618,378 @@ h3 {
   width: 100%;
   margin-top: 6px;
 }
+
+.newbook {
+  margin-top: 16px;
+}
+
+/* ══════════════════════════════════════════════════════════
+   교재 편집기
+   ══════════════════════════════════════════════════════════
+   이 화면은 디자인 토큰을 갈아엎을 때 통째로 빠져 있었다. 쓰는 클래스에
+   규칙이 하나도 없어서 스타일 없는 날 HTML 로 나왔고, 라벨이 입력칸을 덮고
+   있었다. 본문을 넣는 유일한 곳인데 폰에서 못 쓰면 없는 기능이나 같다.
+
+   폰 먼저 짠다. 방장이 지하철에서 한 과를 넣을 수 있어야 한다. */
+
+.desktop-page {
+  min-height: 100vh;
+  background: var(--bg);
+  padding: 0 0 40px;
+}
+
+/* 옛 창틀 장식. 지우지 않고 종이 카드로 바꿔 둔다 */
+.win {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.win-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.win-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line);
+  flex: none;
+}
+
+.win-dot.dot-r {
+  background: #d9a79f;
+}
+.win-dot.dot-y {
+  background: #e0cb9a;
+}
+.win-dot.dot-g {
+  background: #a9c2b2;
+}
+
+.win-body {
+  padding: 16px 14px;
+}
+
+/* ── 입력 줄 ───────────────────────────────────────────── */
+
+.editor-field {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.editor-field > input,
+.editor-field > select,
+.editor-field > textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+
+/* 폰에서는 한 줄에 둘을 넣지 않는다. 이게 라벨이 입력칸을 덮던 원인이다 */
+.editor-inline {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 560px) {
+  .editor-inline {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-items: end;
+  }
+}
+
+.editor-inline.json-btns {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+
+.editor-win input[type='text'],
+.editor-win input:not([type]),
+.editor-win select,
+.editor-win textarea,
+.json-box,
+.passage-textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--kr);
+  font-size: 15px; /* 16 미만이면 iOS 가 입력할 때 화면을 확대한다 — 15 는 여유 */
+  line-height: 1.5;
+}
+
+.editor-win textarea,
+.json-box,
+.passage-textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.editor-win input:focus,
+.editor-win select:focus,
+.editor-win textarea:focus {
+  outline: 2px solid var(--seal);
+  outline-offset: -1px;
+}
+
+.editor-hint,
+.hint-inline {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.editor-error {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--seal-soft);
+  color: var(--seal);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ── 버튼 ──────────────────────────────────────────────── */
+
+.pill {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--kr);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill.big {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+}
+
+.pill.primary {
+  border-color: var(--seal);
+  background: var(--seal);
+  color: #fff;
+}
+
+.pill.danger,
+.pill.danger-text {
+  border-color: var(--seal);
+  color: var(--seal);
+  background: var(--surface);
+}
+
+.pill.soft {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+.pill.tiny {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.editor-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  margin: 18px -14px -16px;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(250, 248, 245, 0.95);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+}
+
+.editor-actions .pill {
+  flex: 1;
+  margin-top: 0;
+}
+
+.emoji-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.emoji-row button {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 19px;
+}
+
+.emoji-row button[aria-pressed='true'] {
+  border-color: var(--seal);
+  background: var(--seal-soft);
+}
+
+/* ── 챕터 · 섹션 ───────────────────────────────────────── */
+
+.chapter-card,
+.section-card {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.section-card {
+  background: var(--surface-2);
+}
+
+.chapter-head,
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 13px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-family: var(--kr);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.chapter-meta,
+.section-tag {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.chapter-body {
+  padding: 4px 13px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.section-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 한 항목(단어·예문) 한 줄. 폰에서는 쌓고, 넓으면 나란히 */
+.edit-line {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+@media (min-width: 560px) {
+  .edit-line {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-items: start;
+  }
+  .edit-line .mini-del {
+    grid-auto-columns: max-content;
+  }
+}
+
+.edit-line.indent {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.edit-item {
+  padding: 11px;
+  margin-bottom: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.mini-label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.mini-del {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--seal);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.g-explain {
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.tok {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--hz);
+  font-size: 13px;
+}
+
+.img-gallery-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.img-gallery-item {
+  position: relative;
+  width: 84px;
+}
+
+.img-gallery-item img {
+  width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+
+.gallery-del {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-height: 26px;
+  padding: 0 7px;
+}

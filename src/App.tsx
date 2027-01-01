@@ -4,8 +4,8 @@ import { loadState, recordStudy, saveState, today, type AppState } from './lib/s
 import type { MigrationReport } from './lib/migrate'
 import { defaultRequest, type QuizRequest } from './lib/quiz'
 import { booksOfLang, getAllBooks } from './lib/books'
-import { currentMember, loadMembers, loadSession, saveSession } from './lib/auth'
-import { ensureRoom, newRoom, roleOf, roomsOf, setCurrentRoom } from './lib/rooms'
+import { canManageAssignments, currentMember, loadMembers, loadSession, saveSession } from './lib/auth'
+import { ensureRoom, newRoom, roleOf, roomsOf, setCurrentRoom, setRoomBooks } from './lib/rooms'
 import { ACTIVE_LANG, loadReadingBooks, type DropWord } from './lib/study'
 import LoginGate from './components/auth/LoginGate'
 import AdminPanel from './components/auth/AdminPanel'
@@ -14,6 +14,7 @@ import TodayWords from './components/today/TodayWords'
 import RoomSwitcher from './components/shell/RoomSwitcher'
 import NewRoomModal from './components/shell/NewRoomModal'
 import RoomSettings from './components/shell/RoomSettings'
+import Editor from './components/Editor'
 import DropEditor from './components/word/DropEditor'
 import ReadingToday from './components/reading/ReadingToday'
 import AssignEditor from './components/reading/AssignEditor'
@@ -31,6 +32,7 @@ type Overlay =
   | { name: 'assignEdit'; bookId: string }
   | { name: 'profile' }
   | { name: 'book'; bookId: string }
+  | { name: 'bookEdit'; bookId?: string }
   | { name: 'chapter'; bookId: string; chapterId: string }
   | { name: 'quiz'; request: QuizRequest; backTo: Overlay; extraBook?: Unit }
   | { name: 'done'; result: LessonResult; backTo: Overlay }
@@ -270,7 +272,38 @@ export default function App({ report }: { report?: MigrationReport }) {
           onQuiz={(request) => startQuiz(request, self)}
           onMarkDone={() => refresh()}
           onLogChange={refresh}
-          onEdit={() => toast('교재 편집은 다음에 열립니다')}
+          onEdit={() => {
+            if (!canManageAssignments(viewer)) return toast('교재 편집은 방장과 운영진만 할 수 있어요.')
+            setOverlay({ name: 'bookEdit', bookId: book.id })
+          }}
+        />
+        <Toast msg={toastMsg} />
+      </div>
+    )
+  }
+
+  // 교재 편집 — 본문·새 단어를 책 자체에 넣는다.
+  // 방장이 올리는 `오늘 본문` 과 다른 것이다. 그쪽은 그날 하루치 과제라
+  // 별도 저장소에 들어가고, 예문·퀴즈가 보는 교재에는 안 쌓인다.
+  if (overlay?.name === 'bookEdit') {
+    const base = overlay.bookId ? allBooks.find((b) => b.id === overlay.bookId) : undefined
+    return (
+      <div className="app">
+        <Editor
+          key={`e-${ver}-${overlay.bookId ?? 'new'}`}
+          lang={ACTIVE_LANG}
+          initial={base}
+          onDone={(savedId) => {
+            // 만든 책을 지금 방에 바로 넣는다. 이걸 안 하면 책은 생겼는데
+            // 예문에도 퀴즈에도 안 잡혀서, 방 설정까지 찾아 들어가 체크해야
+            // 비로소 쓰인다 — 만든 사람은 그걸 알 길이 없다
+            if (savedId && room && !room.bookIds.includes(savedId)) {
+              setRoomBooks(room.id, [...room.bookIds, savedId])
+            }
+            refresh()
+            setOverlay(savedId ? { name: 'book', bookId: savedId } : null)
+          }}
+          onBack={() => setOverlay(overlay.bookId ? { name: 'book', bookId: overlay.bookId } : null)}
         />
         <Toast msg={toastMsg} />
       </div>
@@ -293,7 +326,10 @@ export default function App({ report }: { report?: MigrationReport }) {
           onQuiz={(request) => startQuiz(request, self)}
           onBack={() => setOverlay(null)}
           onOpenChapter={(chapterId) => setOverlay({ name: 'chapter', bookId: book.id, chapterId })}
-          onEdit={() => toast('교재 편집은 다음에 열립니다')}
+          onEdit={() => {
+            if (!canManageAssignments(viewer)) return toast('교재 편집은 방장과 운영진만 할 수 있어요.')
+            setOverlay({ name: 'bookEdit', bookId: book.id })
+          }}
         />
         <Toast msg={toastMsg} />
       </div>
@@ -364,6 +400,7 @@ export default function App({ report }: { report?: MigrationReport }) {
           books={zhBooks}
           state={state}
           onOpenBook={(bookId) => setOverlay({ name: 'book', bookId })}
+          onNewBook={canManageAssignments(viewer) ? () => setOverlay({ name: 'bookEdit' }) : undefined}
           onOpenReading={(bookId) => {
             setReadingBook(bookId)
             setView('reading')
