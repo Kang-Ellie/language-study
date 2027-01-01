@@ -3,7 +3,12 @@ import type { AudioScope } from '../../lib/audio'
 import { confusablesOf } from '../../lib/confusable'
 import { noteOf, othersNotes, setNote, type Mark } from '../../lib/notes'
 import { play, type Source } from '../../lib/speak'
+import { splitAt, type Example } from '../../lib/example'
+import type { Grade } from '../../lib/srs'
 import TwoTierAudio from '../audio/TwoTierAudio'
+import GradeBar from '../learn/GradeBar'
+import Shadow from '../learn/Shadow'
+import { type Hint } from '../reading/TonedText'
 
 export interface SheetItem {
   id: string
@@ -24,6 +29,10 @@ interface Props {
   nameOf?: (memberId: string) => string
   /** 기본 OFF. 켜면 같은 방 사람들 메모가 보인다 */
   showOthers?: boolean
+  /** 교재에서 찾아낸 실전 예문. 없으면 안 보여 준다 */
+  example?: Example | null
+  /** 다음에 언제 볼지 본인이 정한 결과 */
+  onGrade?: (g: Grade) => void
   onWrite?: (text: string) => void
   onClose: () => void
 }
@@ -57,12 +66,17 @@ export default function WordSheet({
   userId,
   nameOf,
   showOthers = false,
+  example,
+  onGrade,
   onWrite,
   onClose,
 }: Props) {
   const [note, setLocal] = useState(() => noteOf(roomId, userId, item.id))
   const [memo, setMemo] = useState(note.memo)
   const [said, setSaid] = useState<Source | null>(null)
+  // 예문 병음은 처음엔 가려 둔다. 보이면 한자를 안 읽고 병음만 읽는다
+  const [exHint, setExHint] = useState<Hint>('off')
+  const [graded, setGraded] = useState<Grade | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // 다른 단어를 탭하면 같은 시트가 재사용된다. 앞 단어의 메모가 남아 있으면
@@ -72,6 +86,8 @@ export default function WordSheet({
     setLocal(n)
     setMemo(n.memo)
     setSaid(null)
+    setExHint('off')
+    setGraded(null)
   }, [roomId, userId, item.id])
 
   // 타자를 멈추고 0.6초 뒤에 쓴다. 한 글자마다 쓰면 localStorage 를 너무 자주 건드린다.
@@ -138,7 +154,41 @@ export default function WordSheet({
         {/* 선생님 녹음 1순위 · 기계 발음 2순위, 배속까지 한 줄에 */}
         <TwoTierAudio scope={scope} file={item.audio} text={item.text} />
 
-        {item.example && <p className="sheet-example">{item.example}</p>}
+        {/* 실전 예문 — 교재에 실제로 있는 문장에서 찾아온 것이다.
+            병음은 눌러야 보인다. 같이 띄워 두면 한자를 안 보고 병음만 읽는다 */}
+        {example && (
+          <div className="sheet-ex">
+            <div className="ex-head">
+              <span className="sheet-label">예문</span>
+              <button
+                type="button"
+                className="chip tiny"
+                aria-pressed={exHint === 'pinyin'}
+                onClick={() => setExHint((h) => (h === 'pinyin' ? 'off' : 'pinyin'))}
+              >
+                {exHint === 'pinyin' ? '병음 가리기' : '병음 보기'}
+              </button>
+            </div>
+            <p className="ex-hanzi">
+              {(() => {
+                const [a, b, c] = splitAt(example.text, example.at, item.text.length)
+                return (
+                  <>
+                    {a}
+                    <mark>{b}</mark>
+                    {c}
+                  </>
+                )
+              })()}
+            </p>
+            {exHint === 'pinyin' && example.reading && <p className="ex-reading">{example.reading}</p>}
+            <p className="ex-mean">{example.meaning}</p>
+            <Shadow scope={scope} text={example.text} label="예문 따라 말하기" />
+          </div>
+        )}
+
+        {!example && <Shadow scope={scope} file={item.audio} text={item.text} />}
+
         {item.tip && <p className="sheet-tip">{item.tip}</p>}
 
         {tips.length > 0 && (
@@ -192,6 +242,16 @@ export default function WordSheet({
               </p>
             ))}
           </div>
+        )}
+
+        {onGrade && (
+          <GradeBar
+            picked={graded}
+            onGrade={(g) => {
+              setGraded(g)
+              onGrade(g)
+            }}
+          />
         )}
 
         <div className="sheet-actions">

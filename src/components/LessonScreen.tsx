@@ -10,6 +10,7 @@ import { bookAudioFiles, lessonAudioFiles } from '../lib/lessonModel'
 import { playCorrect, playWrong, playMp3, checkAudioFiles } from '../lib/audio'
 import { ttsAvailable } from '../lib/speak'
 import ExerciseBank from './quiz/ExerciseBank'
+import ExerciseFlash from './quiz/ExerciseFlash'
 import ExerciseMatch from './quiz/ExerciseMatch'
 import ExercisePick from './quiz/ExercisePick'
 import ExerciseType from './quiz/ExerciseType'
@@ -210,6 +211,18 @@ export default function LessonScreen({
         {ex.kind === 'type' && (
           <ExerciseType ex={ex} typed={typed} setTyped={setTyped} status={status} onEnter={check} />
         )}
+        {ex.kind === 'flash' && (
+          <ExerciseFlash
+            key={pos}
+            prompt={ex.prompt}
+            answer={ex.answer}
+            answerReading={ex.answerReading}
+            audio={ex.promptAudio}
+            speakText={ex.promptSpeak}
+            scope={audioScope}
+            onSelf={(gotIt) => applyResult(gotIt)}
+          />
+        )}
         {ex.kind === 'match' && (
           <ExerciseMatch
             key={pos}
@@ -226,7 +239,7 @@ export default function LessonScreen({
 
       <FeedbackBar
         status={status}
-        selfChecking={ex.kind === 'match'}
+        selfChecking={ex.kind === 'match' || ex.kind === 'flash'}
         canCheck={canCheck()}
         nearMiss={nearMiss}
         answerText={answerTextOf(ex)}

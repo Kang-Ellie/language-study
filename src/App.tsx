@@ -337,6 +337,7 @@ export default function App({ report }: { report?: MigrationReport }) {
           nameOf={nameOf}
           refresh={refresh}
           toast={toast}
+          onSrs={(apply) => setState((st) => ({ ...st, srs: apply(st.srs) }))}
           onEditDrop={() => setOverlay({ name: 'dropEdit' })}
           onDropQuiz={(words: DropWord[]) => startDropQuiz(words)}
           onQuiz={(req) => startQuiz(req, null)}
@@ -371,7 +372,9 @@ export default function App({ report }: { report?: MigrationReport }) {
         />
       )}
 
-      {tab === 'log' && <LogTab key={`l-${ver}`} viewer={viewer} members={members} />}
+      {tab === 'log' && (
+        <LogTab key={`l-${ver}`} viewer={viewer} members={members} state={state} books={roomBooks} />
+      )}
 
       <TabBar tab={tab} onTab={setTab} />
 

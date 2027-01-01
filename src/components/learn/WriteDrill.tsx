@@ -5,7 +5,8 @@ import { strokesOf } from '../../lib/strokes'
 export type Verdict = 'again' | 'ok' | 'perfect'
 
 interface Props {
-  text: string
+  /** 이어서 쓸 단어들. 한 글자씩 풀어 쓰되 "지금 어느 단어인지"는 남는다 */
+  words: string[]
   /** 한 글자를 끝냈을 때 — 기록에 남기려면 */
   onChar?: (ch: string, verdict: Verdict) => void
   onClose: () => void
@@ -32,8 +33,12 @@ const HINT_MS = 1500
  * 가르는 건 이 앱이 할 수 있는 일이 아니고, 어설프게 하면 맞게 쓴 글자를
  * 틀렸다고 한다. 나란히 놓으면 사람 눈이 더 정확하다. 그래서 판정은 본인이 한다.
  */
-export default function WriteDrill({ text, onChar, onClose }: Props) {
-  const chars = hanziOf(text)
+export default function WriteDrill({ words, onChar, onClose }: Props) {
+  // 글자를 풀어 놓되 어느 단어에서 왔는지 같이 들고 간다.
+  // 전에는 단어를 통째로 이어 붙인 문자열 하나만 받아서, 제목에 스무 글자가
+  // 그대로 찍혔다 — 지금 뭘 쓰고 있는지 알 수 없는 제목이었다.
+  const cells = words.flatMap((w) => hanziOf(w).map((ch) => ({ ch, word: w })))
+  const chars = cells.map((c) => c.ch)
   const [idx, setIdx] = useState(0)
   const [step, setStep] = useState<Step>(1)
   const [peeking, setPeeking] = useState(false)
@@ -45,6 +50,7 @@ export default function WriteDrill({ text, onChar, onClose }: Props) {
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ch = chars[idx] ?? ''
+  const word = cells[idx]?.word ?? ''
   const strokes = strokesOf(ch)
 
   const clear = useCallback(() => {
@@ -173,15 +179,16 @@ export default function WriteDrill({ text, onChar, onClose }: Props) {
               {step}단계 · {STEP_TITLE[step]}
             </p>
             <h2 className="drill-title">
-              {text}
+              <span className="drill-word">{word}</span>
               {chars.length > 1 && (
                 <span className="drill-count">
+                  <span aria-hidden="true"> · </span>
                   {idx + 1}/{chars.length}
                 </span>
               )}
             </h2>
           </div>
-          <button type="button" className="linkish" onClick={onClose}>
+          <button type="button" className="linkish nowrap" onClick={onClose}>
             그만
           </button>
         </div>

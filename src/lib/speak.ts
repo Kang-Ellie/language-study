@@ -91,3 +91,56 @@ export async function play(
   }
   return 'none'
 }
+
+// ── 끝까지 기다리는 재생 ────────────────────────────────
+//
+// 섀도잉은 "소리가 끝나면 내가 따라 말한다" 가 전부라, 언제 끝났는지 모르면
+// 아무것도 못 한다. play() 는 재생을 **시작만** 하고 바로 돌아온다.
+
+/** 기계 발음이 끝날 때까지 */
+export function speakUntilEnd(text: string, rate: number = 1, lang = 'zh-CN'): Promise<void> {
+  return new Promise((resolve) => {
+    if (!ttsAvailable() || !text.trim()) return resolve()
+    stopSpeaking()
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = lang
+    u.rate = rate
+    const v = chineseVoice()
+    if (v) u.voice = v
+    // 일부 브라우저가 onend 를 안 주고 끝내는 일이 있다. 그러면 영영 안 끝나므로
+    // 글자 수로 어림한 시간을 상한으로 둔다 — 멈춘 화면보다는 조금 이른 편이 낫다
+    const cap = setTimeout(resolve, 1200 + text.length * 420)
+    const done = () => {
+      clearTimeout(cap)
+      resolve()
+    }
+    u.onend = done
+    u.onerror = done
+    window.speechSynthesis.speak(u)
+  })
+}
+
+/** 들려주고, 끝날 때까지 기다린다. 무엇으로 났는지 돌려준다 */
+export async function playUntilEnd(
+  scope: AudioScope,
+  file: string | undefined,
+  text: string,
+  rate: number = 1
+): Promise<Source> {
+  if (file && (await audioExists(scope, file))) {
+    const a = await playMp3(scope, file, rate)
+    if (a) {
+      await new Promise<void>((resolve) => {
+        if (a.ended) return resolve()
+        a.addEventListener('ended', () => resolve(), { once: true })
+        a.addEventListener('error', () => resolve(), { once: true })
+      })
+    }
+    return 'teacher'
+  }
+  if (text.trim() && ttsAvailable()) {
+    await speakUntilEnd(text, rate)
+    return 'tts'
+  }
+  return 'none'
+}

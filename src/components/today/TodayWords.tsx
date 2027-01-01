@@ -2,12 +2,16 @@ import { useMemo, useState } from 'react'
 import type { StudyItem, Unit } from '../../types'
 import type { AppState } from '../../lib/storage'
 import { today } from '../../lib/storage'
-import type { QuizRequest } from '../../lib/quiz'
+import type { QuizKind, QuizRequest } from '../../lib/quiz'
+import { WORD_MODES } from '../../lib/quiz'
+import { ttsAvailable } from '../../lib/speak'
 import type { Member } from '../../lib/auth'
 import { canManageAssignments } from '../../lib/auth'
 import { dropItemId, streakOf, todayDrop, type DropWord } from '../../lib/study'
 import { TEN, WHY_LABEL, todayTen, whyOf } from '../../lib/today'
 import { doneCount, doneIds, toggleDone } from '../../lib/done'
+import { pickExample, sentencesOf } from '../../lib/example'
+import { dueCount, gradeSrs, type Grade } from '../../lib/srs'
 import { noteOf } from '../../lib/notes'
 import CheckInPanel from '../feed/CheckInPanel'
 import MateFeed from '../feed/MateFeed'
@@ -27,6 +31,8 @@ interface Props {
   nameOf?: (memberId: string) => string
   refresh: () => void
   toast: (m: string) => void
+  /** SRS 반영 — 4단계 버튼이 부른다 */
+  onSrs: (apply: (srs: AppState['srs']) => AppState['srs']) => void
   onEditDrop: () => void
   onDropQuiz: (words: DropWord[]) => void
   onQuiz: (req: QuizRequest) => void
@@ -60,14 +66,16 @@ export default function TodayWords({
   nameOf,
   refresh,
   toast,
+  onSrs,
   onEditDrop,
   onDropQuiz,
   onQuiz,
 }: Props) {
   const [hint, setHint] = useState<Hint>('pinyin')
   const [picked, setPicked] = useState<SheetItem | null>(null)
-  const [writing, setWriting] = useState<string | null>(null)
+  const [writing, setWriting] = useState<string[] | null>(null)
   const [learning, setLearning] = useState(false)
+  const [mode, setMode] = useState<QuizKind>('pick')
   // 체크는 localStorage 에 있어서 리액트가 변화를 모른다. 셀 때마다 다시 읽는다
   const [tick, setTick] = useState(0)
 
@@ -78,6 +86,10 @@ export default function TodayWords({
     () => todayTen(books, state, roomId, userId, TEN),
     [books, state, roomId, userId]
   )
+
+  // 예문 창고는 책이 바뀔 때만 다시 만든다 — 단어마다 전체를 훑으면 느리다
+  const sentences = useMemo(() => sentencesOf(books), [books])
+  const due = dueCount(state, ten)
 
   // tick 은 localStorage 가 바뀌었다는 신호다. eslint 는 외부 저장소를 모르므로
   // "쓸데없는 의존성"이라고 하지만, 이게 없으면 체크해도 화면이 안 바뀐다.
@@ -189,6 +201,14 @@ export default function TodayWords({
             </span>
           </div>
 
+          {/* 복습일이 된 것이 섞여 있으면 먼저 알려 준다. 목록 맨 위에 이미
+              복습부터 올라와 있으니, 배지는 "몇 개인지" 만 말한다 */}
+          {due > 0 && (
+            <p className="due-badge">
+              복습 {due}개 <span>— 맨 위부터예요</span>
+            </p>
+          )}
+
           <div
             className="prog"
             role="progressbar"
@@ -205,6 +225,30 @@ export default function TodayWords({
           )}
 
           <HintToggle value={hint} onChange={setHint} />
+
+          {/* 퀴즈 방식 — 같은 단어라도 묻는 방식이 다르면 다른 힘이 는다.
+              고르기는 알아보는 힘, 3초 말하기는 떠올리는 힘이다 */}
+          <div className="mode-row" role="radiogroup" aria-label="퀴즈 방식">
+            {WORD_MODES.map((m) => {
+              // 듣기는 소리가 나야 문제가 된다. 낼 수 없는 걸 고르게 두면
+              // 눌러 놓고 `출제할 문제가 없어요` 를 보게 된다
+              const off = m.value === 'listen' && !ttsAvailable() && !ten.some((i) => i.audio)
+              return (
+                <button
+                  key={m.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m.value}
+                  className={`mode ${mode === m.value ? 'on' : ''}`}
+                  disabled={off}
+                  onClick={() => setMode(m.value)}
+                >
+                  <span className="mode-label">{m.label}</span>
+                  <span className="mode-hint">{off ? '소리가 없어요' : m.hint}</span>
+                </button>
+              )
+            })}
+          </div>
 
           <ol className="ten-list">
             {ten.map((item) => {
@@ -267,9 +311,11 @@ export default function TodayWords({
             className="btn primary"
             onClick={() =>
               onQuiz({
-                scope: { type: 'review' },
+                // 'review' 가 아니라 목록 그대로. 'review' 는 SRS 기록이 있는
+                // 것만 골라서, 새 단어뿐인 첫날에는 늘 0문제가 나왔다
+                scope: { type: 'items', ids: ten.map((i) => i.id) },
                 count: ten.length,
-                kinds: ['pick', 'match', 'listen', 'type'],
+                kinds: [mode],
                 useSrsWeight: true,
               })
             }
@@ -279,7 +325,7 @@ export default function TodayWords({
           <button
             type="button"
             className="btn ghost"
-            onClick={() => setWriting(ten.map((i) => i.text).join(''))}
+            onClick={() => setWriting(ten.map((i) => i.text))}
           >
             쓰기 연습
           </button>
@@ -293,11 +339,19 @@ export default function TodayWords({
           roomId={roomId}
           userId={userId}
           nameOf={nameOf}
-          onWrite={setWriting}
+          example={pickExample(
+            ten.find((i) => i.id === picked.id) ?? { ...picked, type: 'word', lang: 'zh', bookId: '', chapterId: '', sectionId: '' },
+            sentences
+          )}
+          onGrade={(g: Grade) => {
+            onSrs((srs) => gradeSrs(srs, picked.id, g))
+            setTick((n) => n + 1)
+          }}
+          onWrite={(t) => setWriting([t])}
           onClose={() => setPicked(null)}
         />
       )}
-      {writing && <WriteDrill text={writing} onClose={() => setWriting(null)} />}
+      {writing && <WriteDrill words={writing} onClose={() => setWriting(null)} />}
     </div>
   )
 }

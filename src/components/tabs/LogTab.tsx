@@ -9,11 +9,18 @@ import {
   type CheckIn,
 } from '../../lib/study'
 import { today } from '../../lib/storage'
+import type { AppState } from '../../lib/storage'
+import type { Unit } from '../../types'
+import { LONG_TERM_LEVEL, longTermCount } from '../../lib/srs'
+import { allItems } from '../../lib/items'
 import { StoredAudio, StoredImage } from '../media/StoredAudio'
 
 interface Props {
   viewer: { id: string; admin: boolean; name: string }
   members: Member[]
+  state: AppState
+  /** 이 방의 책 — 장기 기억 개수를 여기서만 센다 */
+  books: Unit[]
 }
 
 const DAYS = 28
@@ -33,11 +40,13 @@ function when(iso: string): string {
  * '내 인증' 카드는 오늘 탭에만 둔다. 두 탭에 같은 카드가 있으면 어디서 눌렀는지
  * 헷갈리고, 기록 탭은 "지금 남기는" 곳이 아니라 "쌓인 걸 보는" 곳이다.
  */
-export default function LogTab({ viewer, members }: Props) {
+export default function LogTab({ viewer, members, state, books }: Props) {
+  const longTerm = longTermCount(state, books)
+  const started = allItems(books).filter((i) => state.srs[i.id]).length
   const streak = streakOf(viewer.id)
   const grid = recentDays(viewer.id, DAYS)
   const rate = Math.round((grid.filter((g) => g.done).length / DAYS) * 100)
-  const books = loadReadingBooks()
+  const readBooks = loadReadingBooks()
   const assigns = loadAssigns()
 
   const feed: CheckIn[] = loadCheckIns()
@@ -49,7 +58,7 @@ export default function LogTab({ viewer, members }: Props) {
     if (c.kind === 'word') return '단어'
     // 읽기 인증의 refId 는 과제 id다 — 과제를 거쳐 책 이름까지 간다
     const bookId = assigns.find((a) => a.id === c.refId)?.bookId
-    return books.find((b) => b.id === bookId)?.title ?? '책 읽기'
+    return readBooks.find((b) => b.id === bookId)?.title ?? '책 읽기'
   }
 
   return (
@@ -65,6 +74,27 @@ export default function LogTab({ viewer, members }: Props) {
             <span key={g.date} className={`${g.done ? 'done' : ''} ${i === grid.length - 1 ? 'today' : ''}`} />
           ))}
         </div>
+      </section>
+
+      {/* 장기 기억 — 인증(매일 했나)과 다른 축이다. 인증은 꾸준함을 재고
+          이건 실제로 남은 게 얼마인지를 잰다. 둘 다 있어야 한다:
+          매일 들어와도 아무것도 안 남을 수 있고, 띄엄띄엄 해도 남을 수 있다 */}
+      <h2 className="slabel">장기 기억</h2>
+      <section className="card">
+        <div className="streak">
+          <b>{longTerm}</b>
+          <span>개 · {LONG_TERM_LEVEL >= 3 ? '7일 이상 간격으로 넘어간 단어' : ''}</span>
+        </div>
+        {started > 0 ? (
+          <>
+            <div className="prog" role="progressbar" aria-valuenow={longTerm} aria-valuemin={0} aria-valuemax={started} aria-label="장기 기억 비율">
+              <div className="prog-fill sage" style={{ width: `${(longTerm / started) * 100}%` }} />
+            </div>
+            <p className="hint small">한 번이라도 본 {started}개 가운데</p>
+          </>
+        ) : (
+          <p className="hint">아직 없어요. 단어 카드에서 `알아요` 나 `완벽` 을 고르면 여기 쌓여요.</p>
+        )}
       </section>
 
       <h2 className="slabel">타임라인</h2>

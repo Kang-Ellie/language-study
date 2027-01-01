@@ -209,6 +209,26 @@ function buildListen(item: QuizItem, ctx: BuildCtx): Exercise | null {
   }
 }
 
+/**
+ * 플래시카드 — 한글 뜻을 앞에, 한자를 뒤에.
+ *
+ * 방향을 이렇게 잡은 이유: 한자를 보고 뜻을 떠올리는 건 `뜻 고르기` 가 이미
+ * 하고 있다. 어려운 쪽은 반대 방향이다 — 뜻만 보고 중국어가 입에서 나오는가.
+ * 말하기 스터디라면 그쪽이 실제로 쓰는 힘이다.
+ */
+function buildFlash(item: QuizItem, ctx: BuildCtx): Exercise {
+  return {
+    kind: 'flash',
+    question: '3초 안에 중국어로 말해 보세요',
+    prompt: item.meaning,
+    answer: item.text,
+    answerReading: item.reading,
+    promptAudio: hasAudio(item, ctx.audioOk) ? item.audio : undefined,
+    promptSpeak: item.text,
+    srsKeys: [item.id],
+  }
+}
+
 // ── 디스패치 ─────────────────────────────────────────────
 
 export function buildOne(item: QuizItem, kind: QuizKind, ctx: BuildCtx): Exercise | null {
@@ -223,6 +243,8 @@ export function buildOne(item: QuizItem, kind: QuizKind, ctx: BuildCtx): Exercis
       return buildType(item)
     case 'listen':
       return buildListen(item, ctx)
+    case 'flash':
+      return buildFlash(item, ctx)
     case 'match':
       return null // 여러 항목을 한꺼번에 쓰므로 buildMatch로 따로 처리
   }
@@ -231,10 +253,15 @@ export function buildOne(item: QuizItem, kind: QuizKind, ctx: BuildCtx): Exercis
 /**
  * 항목 하나에 낼 수 있는 유형을, 숙련도가 오를수록 어려운 쪽으로.
  * 인식(고르기) → 재생(조립·빈칸) → 산출(타이핑)
+ *
+ * 플래시카드는 이 사다리 **밖**에 둔다. 뜻만 있으면 언제나 낼 수 있고,
+ * 쉬운 단어라고 빼면 안 된다 — 사용자가 `3초 말하기` 만 골랐을 때 숙련도가
+ * 낮은 단어가 통째로 빠져 버린다.
  */
 export function candidateKinds(item: QuizItem, lvl: number, audible: boolean): QuizKind[] {
   const out: QuizKind[] = []
   if (audible) out.push('listen')
+  if (item.meaning.trim()) out.push('flash')
 
   if (item.type === 'word') {
     if (lvl <= 1) out.push('pick', 'match')

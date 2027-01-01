@@ -68,7 +68,7 @@ export default function ChapterPage({
   const [hint, setHint] = useState<Hint>(() => (localStorage.getItem(HINT_KEY) as Hint) || 'pinyin')
   const [showOthers, setShowOthers] = useState(() => localStorage.getItem(OTHERS_KEY) === '1')
   const [picked, setPicked] = useState<SheetItem | null>(null)
-  const [writing, setWriting] = useState<string | null>(null)
+  const [writing, setWriting] = useState<string[] | null>(null)
   const [pane, setPane] = useState<Pane>('text')
   const [savedOnly, setSavedOnly] = useState(false)
 
@@ -231,7 +231,7 @@ export default function ChapterPage({
               <>
                 <div className="write-grid">
                   {words.map((w) => (
-                    <button key={w.id} type="button" className="write-chip" onClick={() => setWriting(w.text)}>
+                    <button key={w.id} type="button" className="write-chip" onClick={() => setWriting([w.text])}>
                       <span className="write-hanzi">{w.text}</span>
                       <span className="write-mean">{w.meaning}</span>
                     </button>
@@ -240,7 +240,7 @@ export default function ChapterPage({
                 <button
                   type="button"
                   className="btn primary wide"
-                  onClick={() => setWriting(words.map((w) => w.text).join(''))}
+                  onClick={() => setWriting(shown.map((w) => w.text))}
                 >
                   처음부터 이어서 쓰기
                 </button>
@@ -271,12 +271,12 @@ export default function ChapterPage({
           userId={userId}
           nameOf={nameOf}
           showOthers={showOthers}
-          onWrite={setWriting}
+          onWrite={(t) => setWriting([t])}
           onClose={() => setPicked(null)}
         />
       )}
 
-      {writing && <WriteDrill text={writing} onClose={() => setWriting(null)} />}
+      {writing && <WriteDrill words={writing} onClose={() => setWriting(null)} />}
 
       {showPicker && (
         <QuizScopePicker

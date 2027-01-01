@@ -18,6 +18,7 @@ function daysBetween(a: string, b: string): number {
  *  - 원문 또는 뜻이 비어 있음 (quizable)
  *  - 같은 텍스트 중복 (앞의 것 우선, quizable)
  *  - 'review'/'wrong' 범위는 SRS 기록이 있는 것만
+ *  - 'items' 는 화면이 고른 그대로. 기록이 없는 새 단어도 낸다
  */
 export function collectItems(books: Unit[], scope: QuizScope, state: AppState): QuizItem[] {
   const all = quizable(allItems(books))
@@ -40,6 +41,11 @@ export function collectItems(books: Unit[], scope: QuizScope, state: AppState): 
         const e = state.srs[i.id]
         return !!e?.lastWrong && daysBetween(e.lastWrong, t) <= scope.days
       })
+    case 'items': {
+      // 화면이 정한 순서를 지킨다. 같은 과의 단어가 붙어 있어야 맥락이 산다
+      const byId = new Map(all.map((i) => [i.id, i]))
+      return scope.ids.map((id) => byId.get(id)).filter((i): i is QuizItem => !!i)
+    }
   }
 }
 
@@ -68,5 +74,7 @@ export function countAvailable(
     fill: sentences.filter((i) => (i.tokens?.length ?? i.text.length) >= 3).length,
     type: items.length,
     listen: audible.length,
+    // 플래시카드는 뜻만 있으면 된다 — 오디오도 보기도 필요 없다
+    flash: items.length,
   }
 }

@@ -10,6 +10,15 @@ export type QuizScope =
   | { type: 'book'; bookId: string }
   | { type: 'review' } // 오늘 복습할 것 (SRS 만기)
   | { type: 'wrong'; days: number } // 최근 N일 안에 틀린 것
+  /**
+   * 화면이 이미 고른 목록 그대로.
+   *
+   * `오늘 볼 단어` 처럼 화면이 자기 규칙으로 뽑아 둔 묶음을 그대로 낼 때 쓴다.
+   * 전에는 이런 데도 'review' 를 넘겼는데, 'review' 는 **SRS 기록이 있고
+   * 복습일이 된 것만** 고른다. 오늘 목록에는 한 번도 안 본 새 단어가 섞여
+   * 있으니 처음 쓰는 사람은 늘 0개가 나왔다 — `출제할 문제가 없어요`.
+   */
+  | { type: 'items'; ids: string[] }
 
 /**
  * 문제 유형. 사용자가 켜고 끌 수 있는 단위와 같다.
@@ -20,9 +29,9 @@ export type QuizScope =
  *  type   직접 타이핑
  *  listen 듣기 (오디오가 실제로 있는 항목만)
  */
-export type QuizKind = 'pick' | 'match' | 'bank' | 'fill' | 'type' | 'listen'
+export type QuizKind = 'pick' | 'match' | 'bank' | 'fill' | 'type' | 'listen' | 'flash'
 
-export const ALL_KINDS: QuizKind[] = ['pick', 'match', 'bank', 'fill', 'type', 'listen']
+export const ALL_KINDS: QuizKind[] = ['pick', 'match', 'bank', 'fill', 'type', 'listen', 'flash']
 
 export const KIND_LABEL: Record<QuizKind, string> = {
   pick: '뜻 고르기',
@@ -31,7 +40,23 @@ export const KIND_LABEL: Record<QuizKind, string> = {
   fill: '빈칸 채우기',
   type: '타이핑',
   listen: '듣기',
+  flash: '3초 말하기',
 }
+
+/**
+ * 오늘 단어를 풀 때 고르는 세 가지. 전체 유형 목록과 **따로 두는** 이유는,
+ * 문장 조립·빈칸은 문장이 있어야 나오는데 단어 묶음에는 문장이 없어서
+ * 골라 봐야 빈 퀴즈가 되기 때문이다.
+ *
+ *   뜻 고르기   알아보는 힘 (재인)
+ *   듣고 맞추기 소리에서 뜻으로
+ *   3초 말하기  떠올리는 힘 (인출) — 가장 어렵고 가장 남는다
+ */
+export const WORD_MODES: { value: QuizKind; label: string; hint: string }[] = [
+  { value: 'pick', label: '뜻 고르기', hint: '네 개 중에 고르기' },
+  { value: 'listen', label: '듣고 맞추기', hint: '소리만 듣고' },
+  { value: 'flash', label: '3초 말하기', hint: '보고 바로 입으로' },
+]
 
 export interface QuizOptions {
   /** 문항 수. 'all'이면 만들 수 있는 만큼 */
@@ -50,7 +75,14 @@ export interface QuizOptions {
 export function defaultOptions(scope: QuizScope, audioOk: Set<string>, ttsOk = false): QuizOptions {
   // 범위가 넓을수록 기본 문항 수가 는다. 교재 전체는 가중 샘플링을 강제한다 —
   // 300개 중 20개를 균등 무작위로 뽑으면 "매번 새 문제만 나오고 아무것도 안 외워진다"가 된다.
-  const count = scope.type === 'section' ? 10 : scope.type === 'book' ? 20 : 15
+  const count =
+    scope.type === 'items'
+      ? scope.ids.length // 고른 것을 다 낸다. 10개를 고르고 15문제가 나오면 이상하다
+      : scope.type === 'section'
+        ? 10
+        : scope.type === 'book'
+          ? 20
+          : 15
   return {
     count,
     kinds: [...ALL_KINDS],

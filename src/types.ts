@@ -172,6 +172,25 @@ export type Exercise =
       answer: string
       srsKeys: ItemId[]
     }
+  /**
+   * 플래시카드 — 뜻을 보고 3초 안에 입으로 말한 뒤, 맞았는지 본인이 고른다.
+   *
+   * 기계가 채점하지 않는다. 말한 걸 들을 방법이 없기도 하지만, 능동 인출은
+   * "떠올랐나" 가 전부라서 그건 본인만 안다. 3초를 두는 이유도 같다 —
+   * 시간을 안 주면 한참 들여다보다가 "알 것 같다" 로 넘어간다.
+   */
+  | {
+      kind: 'flash'
+      question: string
+      /** 앞면 — 보통 한글 뜻 */
+      prompt: string
+      /** 뒷면 — 한자 */
+      answer: string
+      answerReading?: string
+      promptAudio?: string
+      promptSpeak?: string
+      srsKeys: ItemId[]
+    }
 
 export interface LessonResult {
   xp: number

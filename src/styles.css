@@ -3590,7 +3590,7 @@ h3 {
 }
 
 .drill-count {
-  margin-left: 9px;
+  margin-left: 2px;
   font-family: var(--kr);
   font-size: 12px;
   font-weight: 500;
@@ -4284,4 +4284,337 @@ h3 {
 .drop-actions {
   display: grid;
   gap: 7px;
+}
+
+/* 쓰기 연습 제목 — 지금 쓰는 단어와 진행도.
+   전에는 이어 붙인 스무 글자가 그대로 찍혀서 뭘 쓰는 중인지 알 수 없었다 */
+.drill-word {
+  font-family: var(--hz);
+}
+
+.nowrap,
+.drill-head .linkish,
+.dock .btn {
+  white-space: nowrap;
+}
+
+.prog-fill.sage {
+  background: var(--sage);
+}
+
+/* ══════════════════════════════════════════════════════════
+   장기 기억 · 예문 · 섀도잉 · 플래시카드
+   ══════════════════════════════════════════════════════════ */
+
+/* ── 복습 배지 ─────────────────────────────────────────── */
+
+.due-badge {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--seal-soft);
+  color: var(--seal);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.due-badge span {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+/* ── 4단계 간격 버튼 ───────────────────────────────────── */
+
+.gradebar {
+  margin: 14px 0 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.grade-title {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.grade-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.grade {
+  display: grid;
+  gap: 1px;
+  padding: 9px 2px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.grade-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* 며칠 뒤인지 적어 둔다. 모르고 누르는 것과 알고 누르는 것은 다른 선택이고,
+   알고 누르면 과장해서 `완벽` 을 고르는 일이 준다 */
+.grade-days {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.grade.on {
+  border-color: var(--sage);
+  background: var(--sage-soft);
+}
+
+.grade.g-again.on {
+  border-color: var(--seal);
+  background: var(--seal-soft);
+}
+
+/* ── 예문 ──────────────────────────────────────────────── */
+
+.sheet-ex {
+  margin: 12px 0 2px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.ex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.chip.tiny {
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.ex-hanzi {
+  margin: 0;
+  font-family: var(--hz);
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.ex-hanzi mark {
+  background: none;
+  color: var(--seal);
+  font-weight: 600;
+}
+
+.ex-reading {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  letter-spacing: 0.01em;
+}
+
+.ex-mean {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+/* ── 섀도잉 ────────────────────────────────────────────── */
+
+.shadow {
+  margin-top: 10px;
+}
+
+.shadow-main {
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+}
+
+.shadow-main .btn {
+  flex: 1;
+}
+
+.chip.mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.chip.mic.on {
+  border-color: var(--seal);
+  color: var(--seal);
+  background: var(--seal-soft);
+}
+
+.shadow-state {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.shadow-state.go {
+  color: var(--sage);
+  font-weight: 600;
+}
+
+.shadow-state b {
+  font-family: var(--num);
+  font-size: 17px;
+  margin-left: 3px;
+}
+
+.rec-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--seal);
+  animation: rec-pulse 1.1s var(--ease) infinite;
+}
+
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.shadow-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.hint.small {
+  font-size: 11.5px;
+  margin: 0;
+}
+
+/* ── 퀴즈 방식 고르기 ──────────────────────────────────── */
+
+.mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0 2px;
+}
+
+.mode {
+  display: grid;
+  gap: 1px;
+  padding: 8px 4px;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.mode-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.mode-hint {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.mode.on {
+  border-color: var(--seal);
+  background: var(--seal-soft);
+}
+
+.mode.on .mode-label {
+  color: var(--seal);
+}
+
+.mode:disabled {
+  opacity: 0.45;
+}
+
+/* ── 플래시카드 ────────────────────────────────────────── */
+
+.flash {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 26px 18px;
+  text-align: center;
+}
+
+.flash-prompt {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.flash-timer {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+}
+
+.flash-num {
+  font-family: var(--num);
+  font-size: 30px;
+  color: var(--seal);
+}
+
+.flash-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.flash-mean {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+
+.flash-reading {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-2);
+  letter-spacing: 0.01em;
+}
+
+.flash-hanzi {
+  margin: 0;
+  font-family: var(--hz);
+  font-size: 46px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.flash-self {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
 }
