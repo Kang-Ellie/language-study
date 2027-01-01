@@ -2,8 +2,15 @@ import type { Status } from './types'
 
 interface Props {
   status: Status
-  /** 짝 맞추기는 확인 버튼이 없다 */
+  /** 짝 맞추기·3초 말하기는 확인 버튼이 없다 */
   selfChecking: boolean
+  /**
+   * 스스로 채점할 때 아래에 뜨는 안내.
+   *
+   * 문제 종류마다 다르다 — 짝 맞추기는 손으로 짝을 맞추고, 3초 말하기는
+   * 입으로 말한다. 한 문장으로 뭉뚱그리면 둘 중 하나는 거짓말이 된다.
+   */
+  selfHint?: string
   canCheck: boolean
   /** 오타 한 글자로 맞은 경우 — 정답을 보여준다 */
   nearMiss: boolean
@@ -16,6 +23,7 @@ interface Props {
 export default function FeedbackBar({
   status,
   selfChecking,
+  selfHint = '모든 짝을 맞추면 다음으로 넘어가요',
   canCheck,
   nearMiss,
   answerText,
@@ -26,7 +34,7 @@ export default function FeedbackBar({
     return (
       <footer className="lesson-footer answering">
         {selfChecking ? (
-          <div className="feedback-hint">모든 짝을 맞추면 다음으로 넘어가요</div>
+          <div className="feedback-hint">{selfHint}</div>
         ) : (
           <button className="btn primary big" disabled={!canCheck} onClick={onCheck}>확인</button>
         )}

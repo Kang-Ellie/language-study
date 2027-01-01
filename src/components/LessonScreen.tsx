@@ -219,6 +219,9 @@ export default function LessonScreen({
             answerReading={ex.answerReading}
             audio={ex.promptAudio}
             speakText={ex.promptSpeak}
+            exampleText={ex.exampleText}
+            exampleReading={ex.exampleReading}
+            exampleMeaning={ex.exampleMeaning}
             scope={audioScope}
             onSelf={(gotIt) => applyResult(gotIt)}
           />
@@ -240,6 +243,11 @@ export default function LessonScreen({
       <FeedbackBar
         status={status}
         selfChecking={ex.kind === 'match' || ex.kind === 'flash'}
+        selfHint={
+          ex.kind === 'flash'
+            ? '소리 내서 말한 뒤 확인해 보세요'
+            : '모든 짝을 맞추면 다음으로 넘어가요'
+        }
         canCheck={canCheck()}
         nearMiss={nearMiss}
         answerText={answerTextOf(ex)}

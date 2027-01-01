@@ -3,6 +3,7 @@
 // 만들 수 없으면 null을 돌려준다 (토큰이 모자란 문장, 오디오 없는 듣기 등).
 // 호출자가 다음 유형으로 넘어간다.
 import type { Exercise } from '../../types'
+import { exampleOf } from '../example'
 import type { AppState } from '../storage'
 import { buildDistractors, buildTileDistractors } from './distractor'
 import { shuffle, type Rng } from './random'
@@ -217,6 +218,12 @@ function buildListen(item: QuizItem, ctx: BuildCtx): Exercise | null {
  * 말하기 스터디라면 그쪽이 실제로 쓰는 힘이다.
  */
 function buildFlash(item: QuizItem, ctx: BuildCtx): Exercise {
+  // 예문을 같이 실어 보낸다. 단어가 익숙해지면 화면에서 문장으로 바꿔
+  // 연습할 수 있게 — 단어만 외우면 말할 때 안 나온다.
+  const ex = exampleOf(
+    item,
+    ctx.pool.filter((i) => i.type === 'sentence')
+  )
   return {
     kind: 'flash',
     question: '3초 안에 중국어로 말해 보세요',
@@ -225,6 +232,9 @@ function buildFlash(item: QuizItem, ctx: BuildCtx): Exercise {
     answerReading: item.reading,
     promptAudio: hasAudio(item, ctx.audioOk) ? item.audio : undefined,
     promptSpeak: item.text,
+    exampleText: ex?.text,
+    exampleReading: ex?.reading,
+    exampleMeaning: ex?.meaning,
     srsKeys: [item.id],
   }
 }

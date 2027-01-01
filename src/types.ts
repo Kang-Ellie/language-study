@@ -189,6 +189,13 @@ export type Exercise =
       answerReading?: string
       promptAudio?: string
       promptSpeak?: string
+      /**
+       * 같은 단어가 쓰인 예문. 화면에서 `[단어 | 예문]` 으로 바꿔 연습한다 —
+       * 단어만 외우면 막상 말할 때 안 나온다. 교재에 문장이 없으면 빈다.
+       */
+      exampleText?: string
+      exampleReading?: string
+      exampleMeaning?: string
       srsKeys: ItemId[]
     }
 

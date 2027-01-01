@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StudyItem } from '../types'
-import { pickExample, splitAt } from './example'
+import { exampleOf, pickExample, splitAt } from './example'
 
 function word(text: string, bookId = 'b1'): StudyItem {
   return { id: `w-${text}`, type: 'word', lang: 'zh', text, meaning: '뜻', bookId, chapterId: 'c', sectionId: 's' }
@@ -86,5 +86,61 @@ describe('예문 토막내기', () => {
 
   it('자리를 모르면 통째로 앞 토막', () => {
     expect(splitAt('你好！', -1, 2)).toEqual(['你好！', '', ''])
+  })
+})
+
+describe('교재에 문장이 없을 때 — 기본 예문', () => {
+  const word = (text: string, meaning: string): StudyItem =>
+    ({
+      id: `w/${text}`,
+      lang: 'zh',
+      type: 'word',
+      text,
+      meaning,
+      bookId: 'b',
+      chapterId: 'c',
+      sectionId: 's',
+    }) as StudyItem
+
+  it('교재 문장이 있으면 그게 먼저다', () => {
+    // 선생님이 가르친 문장이 있는데 앱이 들고 있는 문장을 보여 주면
+    // 수업과 앱이 서로 다른 말을 하게 된다
+    const sents = [
+      {
+        id: 's1',
+        lang: 'zh',
+        type: 'sentence',
+        text: '你好，我叫小明。',
+        meaning: '안녕하세요, 저는 샤오밍이에요.',
+        bookId: 'b',
+        chapterId: 'c',
+        sectionId: 's',
+      } as StudyItem,
+    ]
+    const ex = exampleOf(word('你好', '안녕하세요'), sents)
+    expect(ex?.text).toBe('你好，我叫小明。')
+    expect(ex?.source).toBe('book')
+  })
+
+  it('교재에 없으면 기본 예문으로 메운다', () => {
+    const ex = exampleOf(word('你好', '안녕하세요'), [])
+    expect(ex?.text).toBe('老师，你好！')
+    expect(ex?.source).toBe('basic')
+  })
+
+  it('기본 예문에도 그 단어가 들어 있고, 칠할 자리를 찾는다', () => {
+    const ex = exampleOf(word('水', '물'), [])
+    expect(ex).not.toBeNull()
+    expect(ex!.text.slice(ex!.at, ex!.at + 1)).toBe('水')
+  })
+
+  it('표에 없는 단어는 여전히 null — 지어내지 않는다', () => {
+    expect(exampleOf(word('量子力学', '양자역학'), [])).toBeNull()
+  })
+
+  it('기본 예문에는 병음과 뜻이 같이 있다', () => {
+    const ex = exampleOf(word('写', '쓰다'), [])
+    expect(ex?.reading).toBeTruthy()
+    expect(ex?.meaning).toBeTruthy()
   })
 })

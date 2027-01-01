@@ -21,6 +21,9 @@ interface Props {
   memberName: string
   kind: StudyKind
   refId: string
+  /** 비교 듣기의 기준 — 선생님 녹음이 있으면 그걸, 없으면 본문으로 기계 발음 */
+  refAudio?: string
+  refText?: string
   /** 카톡 문구에 들어갈 설명 — '단어 5개' / '3과 p.42' */
   what: string
   onChange: () => void
@@ -31,7 +34,17 @@ interface Props {
  * 내 인증 — 녹음, 문장 쓰기, 손글씨 사진.
  * 셋 중 하나만 있어도 그날은 인증이 된다. 셋 다 해도 되고.
  */
-export default function CheckInPanel({ memberId, memberName, kind, refId, what, onChange, toast }: Props) {
+export default function CheckInPanel({
+  memberId,
+  memberName,
+  kind,
+  refId,
+  what,
+  refAudio,
+  refText,
+  onChange,
+  toast,
+}: Props) {
   const existing = myCheckIn(memberId, kind, refId)
   const [writing, setWriting] = useState(existing?.writing ?? '')
   const [open, setOpen] = useState(false)
@@ -95,7 +108,15 @@ export default function CheckInPanel({ memberId, memberName, kind, refId, what, 
         )}
       </div>
 
-      <Recorder onSave={(file) => { patch({ audioFiles: [...mine.audioFiles, file] }); toast('녹음 올렸어요') }} />
+      <Recorder
+        onSave={(file) => {
+          patch({ audioFiles: [...mine.audioFiles, file] })
+          toast('녹음 올렸어요')
+        }}
+        refScope={{ lang: 'zh' }}
+        refFile={refAudio}
+        refText={refText}
+      />
 
       {mine.audioFiles.length > 0 && (
         <ul className="my-takes">

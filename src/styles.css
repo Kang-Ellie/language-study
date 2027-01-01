@@ -23,6 +23,9 @@
   --hz: 'Hahmlet', 'Noto Serif SC', 'Songti SC', serif;
   --num: 'Bodoni Moda', 'Didot', Georgia, serif;
   --tabh: 60px;
+  /* 하단 고정 바의 높이. .dock 의 패딩·버튼 높이와 맞춰 둔다 —
+     .view.has-dock 의 여백이 이 값을 보고 계산한다 */
+  --dockh: 65px;
 }
 
 * {
@@ -4263,8 +4266,18 @@ h3 {
 }
 
 /* 고정 바에 가려 마지막 줄이 안 보이지 않게 */
+/* 하단 고정 바가 있을 때의 여백.
+ *
+ * 독은 탭바 위에 떠 있으므로 화면 아래에서 `탭바 + 독 높이`만큼을 차지한다.
+ * 예전에는 여기가 86px 였는데, 그건 독이 없을 때의 기본 여백(88px)보다도
+ * 작았다 — 바를 하나 더 얹었는데 여백이 줄어든 셈이라, 마지막 카드와
+ * `퀴즈 방식` 고르는 줄이 바 밑에 깔렸다. safe-area 도 통째로 빠져 있어서
+ * 홈 인디케이터가 있는 폰에서 더 심했다.
+ *
+ * 독 높이를 변수로 빼 둔다. 버튼 높이를 바꿀 때 여백이 따로 노는 일이
+ * 생기지 않게 — 그게 이 버그가 났던 방식이다. */
 .view.has-dock {
-  padding-bottom: 86px;
+  padding-bottom: calc(var(--tabh) + var(--dockh) + 26px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 560px) {
@@ -5237,4 +5250,154 @@ h3 {
 .week-review .linkish {
   display: block;
   margin: 12px auto 0;
+}
+
+/* ═══════════════════════════════════════════════════════
+   어제 1분 체크 · 실전 예문 · 비교 듣기
+   ═══════════════════════════════════════════════════════ */
+
+/* ── 어제 단어 1분 체크 ─────────────────────────────── */
+
+.minute-check {
+  border: 1px solid var(--sage);
+  background: var(--sage-soft);
+}
+
+.minute-check .card-head h2 { color: var(--sage); }
+
+.minute-check .count-chip {
+  background: var(--sage);
+  color: #fff;
+  border-color: var(--sage);
+}
+
+.minute-check .linkish {
+  display: block;
+  margin: 10px auto 0;
+}
+
+.mc-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-height: 150px;
+  justify-content: center;
+  padding: 20px 14px;
+  margin: 10px 0 12px;
+  background: var(--surface);
+  border-radius: 10px;
+}
+
+.mc-prompt {
+  font: 400 15px/1.45 var(--kr);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.mc-timer {
+  font: 400 42px/1 var(--num);
+  color: var(--sage);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-hanzi {
+  font: 400 38px/1.15 var(--hz);
+  color: var(--ink);
+}
+
+.mc-reading {
+  font: 400 13.5px/1.4 var(--kr);
+  color: var(--ink-3);
+  letter-spacing: 0.01em;
+}
+
+.mc-answer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mc-answer .btn { min-height: 46px; }
+
+/* 1분 체크에서 막힌 단어 — 왜 낯선 게 맨 위에 있는지 알려 준다 */
+.why-carried {
+  background: var(--sage);
+  color: #fff;
+}
+
+/* ── 실전 예문 ───────────────────────────────────────── */
+
+.ex-tools {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+
+/* 교재 문장이 아니라 앱이 들고 있는 기본 예문이라는 표시 */
+.ex-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface-2);
+  font: 500 10px/1.5 var(--kr);
+  color: var(--ink-3);
+  letter-spacing: 0;
+  vertical-align: 1.5px;
+}
+
+/* ── 3초 말하기: 단어 | 예문 ─────────────────────────── */
+
+.flash-mode {
+  display: inline-flex;
+  align-self: center;
+  padding: 2px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.flash-mode button {
+  min-width: 58px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: 500 12.5px/1 var(--kr);
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.flash-mode button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.07);
+}
+
+/* 문장은 한 단어보다 기므로 조금 작게 — 390px 에서 두 줄로 넘치면
+   타이머와 버튼이 화면 밖으로 밀린다 */
+.flash-hanzi.as-sentence {
+  font-size: 27px;
+  line-height: 1.38;
+  word-break: keep-all;
+}
+
+/* ── 녹음 직후 비교 듣기 ─────────────────────────────── */
+
+.rec-compare {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0 2px;
+}
+
+.rec-compare .hint.small {
+  flex: 1;
+  min-width: 140px;
+  margin: 0;
 }

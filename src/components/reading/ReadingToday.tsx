@@ -85,6 +85,8 @@ export default function ReadingToday({
             kind="reading"
             refId={weekAssign.id}
             what={weekAssign.chapter || '이번 주 범위'}
+            refAudio={weekAssign.teacherAudio}
+            refText={weekAssign.passage}
             onChange={refresh}
             toast={toast}
           />

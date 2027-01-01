@@ -2,11 +2,35 @@ import { useEffect, useRef, useState } from 'react'
 import { putAudio } from '../../lib/audioStore'
 import { MEDIA_NS } from '../../lib/study'
 import AudioPlayer from './AudioPlayer'
+import type { AudioScope } from '../../lib/audio'
+import { playUntilEnd, ttsAvailable } from '../../lib/speak'
+import { audioExists } from '../../lib/audio'
+import { backend } from '../../lib/remote/client'
+import { mediaUrl } from '../../lib/remote/media'
+
+/** 주소 하나를 끝까지 튼다. 서버 녹음은 파일명이 아니라 주소로 온다 */
+function playUrlUntilEnd(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    const a = new Audio(src)
+    const done = () => resolve()
+    a.onended = done
+    a.onerror = done
+    void a.play().catch(done)
+  })
+}
 
 interface Props {
   /** 올리기를 누르면 IndexedDB 에 저장된 파일명을 돌려준다 */
   onSave: (file: string) => void
   label?: string
+  /**
+   * 비교 듣기의 기준 소리. 선생님 녹음이 1순위, 없으면 refText 로 기계 발음.
+   * 둘 다 없으면 비교 버튼이 안 뜬다 — 비교할 게 없는데 버튼만 있으면
+   * 눌렀을 때 아무 일도 안 일어난다.
+   */
+  refScope?: AudioScope
+  refFile?: string
+  refText?: string
 }
 
 type Phase = 'idle' | 'recording' | 'preview'
@@ -37,7 +61,13 @@ export function clock(s: number): string {
  * 저장은 사용자가 '올리기'를 눌렀을 때만 일어난다.
  * 파일 고르기로 m4a/mp3/wav 를 바로 올릴 수도 있다 (다른 앱에서 녹음해 온 경우).
  */
-export default function Recorder({ onSave, label = '녹음하기' }: Props) {
+export default function Recorder({
+  onSave,
+  label = '녹음하기',
+  refScope,
+  refFile,
+  refText,
+}: Props) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [seconds, setSeconds] = useState(0)
   const [blob, setBlob] = useState<Blob | null>(null)
@@ -47,6 +77,82 @@ export default function Recorder({ onSave, label = '녹음하기' }: Props) {
   const chunksRef = useRef<Blob[]>([])
   const timerRef = useRef<number | null>(null)
   const extRef = useRef('webm')
+  const mineRef = useRef<HTMLAudioElement | null>(null)
+  const [comparing, setComparing] = useState(false)
+  /**
+   * 비교 듣기가 실제로 무엇을 틀 것인가.
+   *
+   * 파일명이 있다고 파일이 있는 건 아니다 — 교재 단어에는 audio 칸이
+   * 채워져 있어도 그 녹음이 아직 안 올라온 경우가 많다. 그때 "선생님 녹음"
+   * 이라고 적어 놓고 기계 발음을 들려주면 안 되니, 정말 있는지 보고
+   * 라벨을 고른다.
+   */
+  const [refKind, setRefKind] = useState<'teacher' | 'tts' | 'none'>('none')
+
+  useEffect(() => {
+    let alive = true
+    if (!refScope) {
+      setRefKind('none')
+      return
+    }
+    void (async () => {
+      let kind: 'teacher' | 'tts' | 'none' = 'none'
+      if (refFile) {
+        // 서버 경로는 버킷에 있다. 기기 파일은 IndexedDB·public 폴더를 본다
+        kind = refFile.includes('/')
+          ? backend
+            ? 'teacher'
+            : 'none'
+          : (await audioExists(refScope, refFile))
+            ? 'teacher'
+            : 'none'
+      }
+      if (kind === 'none' && refText?.trim() && ttsAvailable()) kind = 'tts'
+      if (alive) setRefKind(kind)
+    })()
+    return () => {
+      alive = false
+    }
+  }, [refScope, refFile, refText])
+
+  const canCompare = refKind !== 'none'
+
+  /**
+   * 기준 소리 → 내 목소리를 이어서 튼다.
+   *
+   * 성조는 혼자 들으면 맞는지 모른다. 바로 뒤에 붙여 들어야 "내가 3성을
+   * 2성처럼 냈구나" 가 들린다. 사이를 완전히 붙이지 않고 350ms 쉰다 —
+   * 딱 붙이면 두 소리가 한 덩이로 들려서 비교가 안 된다.
+   */
+  async function compare() {
+    if (!url || !refScope) return
+    setComparing(true)
+    try {
+      // 서버에 올라온 녹음은 IndexedDB 에 없다. playUntilEnd 는 기기에 없는
+      // 파일을 조용히 기계 발음으로 바꿔 버리므로, 서버 경로는 여기서
+      // 직접 틀어 준다 — 안 그러면 "선생님 녹음" 이라고 적어 놓고 기계
+      // 발음을 들려주게 된다
+      if (refKind === 'tts') {
+        await playUntilEnd(refScope, undefined, refText ?? '')
+      } else if (refFile?.includes('/') && backend) {
+        const src = await mediaUrl(backend, refFile)
+        if (src) await playUrlUntilEnd(src)
+        else await playUntilEnd(refScope, undefined, refText ?? '')
+      } else {
+        await playUntilEnd(refScope, refFile, refText ?? '')
+      }
+      await new Promise((r) => setTimeout(r, 350))
+      const a = mineRef.current
+      if (a) {
+        a.currentTime = 0
+        await a.play()
+      }
+    } catch {
+      /* 재생이 막히면 조용히 넘어간다 — 비교는 거들 뿐이다 */
+    } finally {
+      setComparing(false)
+    }
+  }
 
   // 미리듣기 URL 은 blob 이 바뀔 때마다 새로 만들고 반드시 되돌려준다
   useEffect(() => {
@@ -137,6 +243,19 @@ export default function Recorder({ onSave, label = '녹음하기' }: Props) {
     return (
       <div className="recorder">
         <AudioPlayer src={url} compact />
+        {/* 녹음 직후가 고칠 수 있는 유일한 순간이다. 올리고 나서 들으면
+            이미 올린 뒤라 다시 하기가 번거롭다 */}
+        {canCompare && (
+          <div className="rec-compare">
+            <button type="button" className="chip" disabled={comparing} onClick={() => void compare()}>
+              {comparing ? '비교 듣는 중…' : '비교 듣기'}
+            </button>
+            <span className="hint small">
+              {refKind === 'teacher' ? '선생님 녹음' : '기계 발음'} 다음에 내 목소리가 이어서 나와요
+            </span>
+            <audio ref={mineRef} src={url} preload="auto" />
+          </div>
+        )}
         <div className="rec-row">
           <button type="button" className="btn ghost" onClick={discard}>
             다시 녹음

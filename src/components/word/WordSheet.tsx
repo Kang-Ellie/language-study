@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AudioScope } from '../../lib/audio'
 import { confusablesOf } from '../../lib/confusable'
 import { noteOf, othersNotes, setNote, type Mark } from '../../lib/notes'
-import { play, type Source } from '../../lib/speak'
+import { play, speak, ttsAvailable, zhVoiceMissing, type Source } from '../../lib/speak'
 import { splitAt, type Example } from '../../lib/example'
 import type { Grade } from '../../lib/srs'
 import TwoTierAudio from '../audio/TwoTierAudio'
@@ -78,6 +78,17 @@ export default function WordSheet({
   const [exHint, setExHint] = useState<Hint>('off')
   const [graded, setGraded] = useState<Grade | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** 기기에 중국어 음성이 없으면 알려 준다. 영어 발음으로 읽히면 배움이 망가진다 */
+  const [noVoice, setNoVoice] = useState(false)
+
+  function sayEx(text: string) {
+    if (zhVoiceMissing()) {
+      setNoVoice(true)
+      return
+    }
+    setNoVoice(false)
+    speak(text)
+  }
 
   // 다른 단어를 탭하면 같은 시트가 재사용된다. 앞 단어의 메모가 남아 있으면
   // 그걸 이 단어에 저장해 버린다.
@@ -159,15 +170,32 @@ export default function WordSheet({
         {example && (
           <div className="sheet-ex">
             <div className="ex-head">
-              <span className="sheet-label">예문</span>
-              <button
-                type="button"
-                className="chip tiny"
-                aria-pressed={exHint === 'pinyin'}
-                onClick={() => setExHint((h) => (h === 'pinyin' ? 'off' : 'pinyin'))}
-              >
-                {exHint === 'pinyin' ? '병음 가리기' : '병음 보기'}
-              </button>
+              <span className="sheet-label">
+                예문
+                {/* 교재에서 온 문장과 앱이 들고 있는 기본 예문을 구분한다 —
+                    수업에서 안 배운 문장을 배운 것처럼 보이면 안 된다 */}
+                {example.source === 'basic' && <span className="ex-tag">기본</span>}
+              </span>
+              <div className="ex-tools">
+                {ttsAvailable() && (
+                  <button
+                    type="button"
+                    className="chip tiny"
+                    aria-label="예문 듣기"
+                    onClick={() => sayEx(example.text)}
+                  >
+                    듣기
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="chip tiny"
+                  aria-pressed={exHint === 'pinyin'}
+                  onClick={() => setExHint((h) => (h === 'pinyin' ? 'off' : 'pinyin'))}
+                >
+                  {exHint === 'pinyin' ? '병음 가리기' : '병음 보기'}
+                </button>
+              </div>
             </div>
             <p className="ex-hanzi">
               {(() => {
@@ -183,6 +211,7 @@ export default function WordSheet({
             </p>
             {exHint === 'pinyin' && example.reading && <p className="ex-reading">{example.reading}</p>}
             <p className="ex-mean">{example.meaning}</p>
+            {noVoice && <p className="hint">이 기기에 중국어 음성이 없어요.</p>}
             <Shadow scope={scope} text={example.text} label="예문 따라 말하기" />
           </div>
         )}

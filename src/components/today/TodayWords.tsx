@@ -12,8 +12,11 @@ import { TEN, WHY_LABEL, todayTen, whyOf } from '../../lib/today'
 import { doneCount, doneIds, toggleDone } from '../../lib/done'
 import { isWeekend, weekReview } from '../../lib/weekly'
 import WeekReview from './WeekReview'
+import MinuteCheck from './MinuteCheck'
+import { allItems } from '../../lib/items'
+import { carriedIds, checkedToday, setCarried, withCarried, yesterdayIds } from '../../lib/yesterday'
 import { markWrittenAll } from '../../lib/written'
-import { pickExample, sentencesOf } from '../../lib/example'
+import { exampleOf, sentencesOf } from '../../lib/example'
 import { dueCount, gradeSrs, type Grade } from '../../lib/srs'
 import { noteOf } from '../../lib/notes'
 import CheckInPanel from '../feed/CheckInPanel'
@@ -88,10 +91,30 @@ export default function TodayWords({
   const drop = todayDrop()
   const userId = viewer.id
 
-  const ten = useMemo(
+  const todayDate = today()
+
+  // ── 어제 단어 1분 체크 ──────────────────────────────────
+  // 어제 본 것을 거르는 용도다. 말한 것은 지나가고 막힌 것만 오늘 위로
+  // 올라온다 — 그래야 아는 단어까지 매일 스무 개를 돌지 않는다
+  const pool = useMemo(() => allItems(books).filter((i) => i.type === 'word'), [books])
+  const yIds = useMemo(
+    () => yesterdayIds(state, roomId, userId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, roomId, userId, tick]
+  )
+  const yWords = useMemo(() => pool.filter((i) => yIds.includes(i.id)), [pool, yIds])
+  /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  const didCheck = useMemo(() => checkedToday(userId, todayDate), [userId, todayDate, tick])
+  /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  const carried = useMemo(() => carriedIds(userId, todayDate), [userId, todayDate, tick])
+
+  const base = useMemo(
     () => todayTen(books, state, roomId, userId, TEN),
     [books, state, roomId, userId]
   )
+  // 합류분이 위, 오늘 새 단어가 아래
+  const ten = useMemo(() => withCarried(base, carried, pool), [base, carried, pool])
+  const carriedSet = useMemo(() => new Set(carried), [carried])
 
   // 예문 창고는 책이 바뀔 때만 다시 만든다 — 단어마다 전체를 훑으면 느리다
   const sentences = useMemo(() => sentencesOf(books), [books])
@@ -161,6 +184,19 @@ export default function TodayWords({
             })
           }
           onWrite={(words) => setWriting(words)}
+        />
+      )}
+
+      {/* ── 0.5 어제 단어 1분 체크 ── 어제 본 게 없는 첫날엔 통째로 없다 */}
+      {!didCheck && yWords.length > 0 && (
+        <MinuteCheck
+          words={yWords}
+          toast={toast}
+          onDone={(shaky) => {
+            setCarried(userId, todayDate, shaky)
+            setTick((n) => n + 1)
+            if (shaky.length > 0) toast(`헷갈린 ${shaky.length}개를 오늘 목록에 올렸어요`)
+          }}
         />
       )}
 
@@ -297,7 +333,13 @@ export default function TodayWords({
                     aria-label={`${item.text} 자세히 보기`}
                     onClick={() => setPicked(toSheet(item))}
                   />
-                  <span className={`why why-${why}`}>{WHY_LABEL[why]}</span>
+                  {/* 1분 체크에서 막힌 단어는 그렇다고 말해 준다. 그냥 위로
+                      올려만 두면 왜 낯선 단어가 맨 위에 있는지 알 수 없다 */}
+                  {carriedSet.has(item.id) ? (
+                    <span className="why why-carried">어제 복습</span>
+                  ) : (
+                    <span className={`why why-${why}`}>{WHY_LABEL[why]}</span>
+                  )}
                   <span className="ten-text">
                     <TonedText
                       text={item.text}
@@ -326,12 +368,16 @@ export default function TodayWords({
         </section>
       )}
 
+      {/* 비교 듣기의 기준은 오늘 목록 첫 단어다. 단어 인증은 보통 목록을
+          읽어 내려가므로 첫 단어가 가장 가깝다 */}
       <CheckInPanel
         memberId={userId}
         memberName={viewer.name}
         kind="word"
         refId={today()}
         what={`단어 ${ten.length}개`}
+        refAudio={ten[0]?.audio}
+        refText={ten[0]?.text}
         onChange={refresh}
         toast={toast}
       />
@@ -387,7 +433,7 @@ export default function TodayWords({
           roomId={roomId}
           userId={userId}
           nameOf={nameOf}
-          example={pickExample(
+          example={exampleOf(
             ten.find((i) => i.id === picked.id) ?? { ...picked, type: 'word', lang: 'zh', bookId: '', chapterId: '', sectionId: '' },
             sentences
           )}
