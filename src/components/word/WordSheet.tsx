@@ -112,7 +112,10 @@ export default function WordSheet({
 
   return (
     <div className="sheet-wrap" role="dialog" aria-label={`${item.text} 단어 카드`}>
-      <button type="button" className="sheet-scrim" aria-label="닫기" onClick={close} />
+      {/* 바깥을 눌러도 닫히지만 보조기기에는 읽히지 않는다 — 읽히면 `닫기`
+              버튼이 두 개가 되고, 둘 중 뭐가 뭔지 알 길이 없다. 진짜 닫기
+              버튼은 아래 손잡이 하나다 */}
+          <div className="sheet-scrim" aria-hidden="true" onClick={close} />
       <div className="sheet">
         {/* 손잡이를 버튼으로 둔다. 시트가 길면 위에 남는 어두운 띠가 얇아져서
             바깥을 눌러 닫기가 어렵다 — 닫을 자리가 하나는 확실히 있어야 한다 */}

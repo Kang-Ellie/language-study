@@ -1,4 +1,4 @@
-import { TONE_LABEL, isHanzi, tonesOf, type Tone } from '../../lib/pinyin'
+import { TONE_LABEL, isHanzi, sandhiLabel, sandhiOf, tonesOf, type Tone } from '../../lib/pinyin'
 
 /** 본문 위에 뭘 띄워 둘지. 종이책에 연필로 적어 둔 정도를 고르는 것과 같다. */
 export type Hint = 'tone' | 'pinyin' | 'off'
@@ -17,6 +17,8 @@ interface Props {
   /** 화면마다 글자 크기가 다르다. 쓰던 클래스를 그대로 넘겨 쓴다 */
   readingClass?: string
   textClass?: string
+  /** 성조만 모드에서 실제 발음이 달라지는 단어에 꼬리표를 붙일지 */
+  showSandhi?: boolean
 }
 
 /**
@@ -36,6 +38,7 @@ export default function TonedText({
   className,
   readingClass = 'tt-reading',
   textClass = 'tt-hanzi',
+  showSandhi = true,
 }: Props) {
   if (hint === 'pinyin') {
     return (
@@ -63,21 +66,34 @@ export default function TonedText({
     )
   }
 
+  // 적힌 성조와 실제로 내는 소리가 다른 자리가 있으면 작게 덧붙인다.
+  // 위에 그리는 획은 **적힌 대로** 둔다 — 교재와 눈으로 맞춰 봐야 하기 때문이다.
+  const sandhi = showSandhi ? sandhiOf(text, reading) : null
+
   // 문장부호를 건너뛰며 한자에만 성조를 붙인다
   let i = 0
   return (
     <span className={`${className ?? ''} tt-toned`}>
       {[...text].map((ch, idx) => {
         if (!isHanzi(ch)) return <span key={idx} className="tt-punct">{ch}</span>
-        const t = tones[i++] as Tone
+        const at = i++
+        const t = tones[at] as Tone
         return (
-          <span key={idx} className="tt-cell">
+          <span key={idx} className={`tt-cell${sandhi?.changed[at] ? ' shifts' : ''}`}>
             <i className={`tone t${t}`} aria-hidden="true" />
             <span className="sr-only">{TONE_LABEL[t]}</span>
             <span className={textClass}>{ch}</span>
           </span>
         )
       })}
+      {sandhi && (
+        <span className="tt-sandhi">
+          {sandhiLabel(sandhi)}
+          <span className="sr-only">
+            로 읽어요. 적힌 성조와 실제 발음이 다른 단어예요.
+          </span>
+        </span>
+      )}
     </span>
   )
 }

@@ -40,18 +40,23 @@ export function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   )
 }
 
-/** 오늘 10개 | 단어 | 책 읽기 */
-export type TodayView = 'ten' | StudyKind
+/**
+ * 오늘 단어 | 책 읽기
+ *
+ * 셋이었다가 둘로 줄였다. `오늘 10개` 와 `단어` 를 나눠 두면 방장이 아직 안
+ * 올린 날에 탭 하나가 통째로 빈 화면이 되고, 빈 탭은 "오늘은 할 게 없나" 로
+ * 읽힌다. 방장이 올린 단어는 `오늘 단어` 위쪽 한 덩이로 들어간다.
+ */
+export type TodayView = StudyKind
 
 const VIEW_LABEL: Record<TodayView, string> = {
-  ten: '오늘 10개',
-  word: '단어',
+  word: '오늘 단어',
   reading: '책 읽기',
 }
 
 export function StudySwitcher({ view, onView }: { view: TodayView; onView: (v: TodayView) => void }) {
   return (
-    <div className="switcher three" role="tablist" aria-label="스터디">
+    <div className="switcher" role="tablist" aria-label="스터디">
       <span className="switcher-thumb" data-at={view} aria-hidden="true" />
       {(Object.keys(VIEW_LABEL) as TodayView[]).map((v) => (
         <button key={v} role="tab" aria-selected={view === v} onClick={() => onView(v)}>

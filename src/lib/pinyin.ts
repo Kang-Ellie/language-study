@@ -103,3 +103,74 @@ export const TONE_LABEL: Record<Tone, string> = {
   3: '3성',
   4: '4성',
 }
+
+// ── 성조 변조 (變調) ──────────────────────────────────────
+//
+// 중국어는 적어 놓은 성조와 **실제로 내는 소리가 다른 자리**가 있다.
+// 你好 는 3성+3성으로 적지만 말할 때는 2성+3성이다. 교재는 보통 적힌 대로만
+// 보여 주기 때문에, 그대로 따라 읽으면 처음부터 어색한 발음을 굳히게 된다.
+//
+// 확실한 세 가지만 다룬다. 애매한 것은 손대지 않는다 — 틀린 발음을 가르치는
+// 것보다 아무 말도 안 하는 편이 낫다.
+
+/** 3성이 셋 이상 이어지면 끊어 읽기에 따라 달라진다. 그런 건 건드리지 않는다 */
+function tooManyThirds(tones: Tone[]): boolean {
+  let run = 0
+  for (const t of tones) {
+    run = t === 3 ? run + 1 : 0
+    if (run >= 3) return true
+  }
+  return false
+}
+
+export interface Sandhi {
+  /** 실제로 내는 성조 */
+  tones: Tone[]
+  /** 자리마다 적힌 것과 달라졌는지 */
+  changed: boolean[]
+}
+
+/**
+ * 적힌 성조를 실제 발음으로 바꾼다. 바뀌는 자리가 없으면 null.
+ *
+ *   3성 + 3성  앞이 2성이 된다        你好  nǐ hǎo  → ní hǎo
+ *   不 + 4성   不이 2성이 된다        不客气 bù kè → bú kè
+ *   一 + 4성   一이 2성, 그 밖엔 4성   一个 yī ge → yí ge / 一天 → yì tiān
+ */
+export function sandhiOf(text: string, reading?: string): Sandhi | null {
+  const written = tonesOf(text, reading)
+  if (!written) return null
+
+  const chars = hanziOf(text)
+  if (chars.length !== written.length) return null
+  if (tooManyThirds(written)) return null
+
+  const tones = [...written]
+
+  for (let i = 0; i < chars.length; i++) {
+    const next = tones[i + 1]
+    if (next === undefined) continue
+
+    if (chars[i] === '不') {
+      // 적힌 성조가 4성일 때만. 이미 2성으로 적어 둔 교재는 그대로 둔다
+      if (written[i] === 4 && next === 4) tones[i] = 2
+      continue
+    }
+    if (chars[i] === '一') {
+      if (written[i] !== 1) continue // 서수·단독(第一)은 그대로
+      tones[i] = next === 4 ? 2 : 4
+      continue
+    }
+    // 3성 연속 — 뒤에서 앞으로 보지 않고 앞에서부터 본다.
+    // 셋 이상은 위에서 이미 걸렀으므로 쌍만 남는다.
+    if (written[i] === 3 && written[i + 1] === 3) tones[i] = 2
+  }
+
+  const changed = tones.map((t, i) => t !== written[i])
+  return changed.some(Boolean) ? { tones, changed } : null
+}
+
+/** `발음 2·3` 처럼 한 줄로 */
+export function sandhiLabel(s: Sandhi): string {
+  return `발음 ${s.tones.map((t) => (t === 0 ? '경' : t)).join('·')}`
+}

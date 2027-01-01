@@ -10,11 +10,10 @@ import { ACTIVE_LANG, loadReadingBooks, type DropWord } from './lib/study'
 import LoginGate from './components/auth/LoginGate'
 import AdminPanel from './components/auth/AdminPanel'
 import { StudySwitcher, TabBar, TopBar, type Tab, type TodayView } from './components/shell/Chrome'
-import TodayTen from './components/today/TodayTen'
+import TodayWords from './components/today/TodayWords'
 import RoomSwitcher from './components/shell/RoomSwitcher'
 import NewRoomModal from './components/shell/NewRoomModal'
 import RoomSettings from './components/shell/RoomSettings'
-import WordToday from './components/word/WordToday'
 import DropEditor from './components/word/DropEditor'
 import ReadingToday from './components/reading/ReadingToday'
 import AssignEditor from './components/reading/AssignEditor'
@@ -44,7 +43,7 @@ export default function App({ report }: { report?: MigrationReport }) {
   /** 전환기에서 고른 책. 비어 있으면 방의 첫 책을 쓴다 */
   const [pickedBook, setPickedBook] = useState<string | null>(null)
   /** 오늘 탭 안의 화면. 기본은 모아보기 */
-  const [view, setView] = useState<TodayView>('ten')
+  const [view, setView] = useState<TodayView>('word')
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [ver, setVer] = useState(0) // localStorage 변경을 리액트에 알리는 신호
   const [toastMsg, setToastMsg] = useState('')
@@ -326,29 +325,21 @@ export default function App({ report }: { report?: MigrationReport }) {
       />
       {tab === 'today' && <StudySwitcher view={view} onView={setView} />}
 
-      {tab === 'today' && view === 'ten' && room && (
-        <TodayTen
-          key={`t-${ver}-${room.id}`}
+      {tab === 'today' && view === 'word' && room && (
+        <TodayWords
+          key={`w-${ver}-${room.id}`}
+          viewer={viewer}
+          members={members}
           books={roomBooks}
           roomName={room.name}
           state={state}
           roomId={room.id}
-          userId={viewer.id}
           nameOf={nameOf}
-          onQuiz={(req) => startQuiz(req, null)}
-        />
-      )}
-
-      {tab === 'today' && view === 'word' && (
-        <WordToday
-          key={`w-${ver}`}
-          viewer={viewer}
-          members={members}
-          state={state}
           refresh={refresh}
           toast={toast}
           onEditDrop={() => setOverlay({ name: 'dropEdit' })}
-          onQuiz={(words: DropWord[]) => startDropQuiz(words)}
+          onDropQuiz={(words: DropWord[]) => startDropQuiz(words)}
+          onQuiz={(req) => startQuiz(req, null)}
         />
       )}
 
@@ -362,6 +353,7 @@ export default function App({ report }: { report?: MigrationReport }) {
           refresh={refresh}
           toast={toast}
           onEditAssign={() => setOverlay({ name: 'assignEdit', bookId: readingBook })}
+          onGoWords={() => setView('word')}
         />
       )}
 

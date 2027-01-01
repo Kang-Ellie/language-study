@@ -15,10 +15,12 @@ interface Props {
   refresh: () => void
   toast: (m: string) => void
   onEditAssign: () => void
+  /** 본문이 없을 때 멤버가 갈 곳 */
+  onGoWords: () => void
 }
 
 /** 책 읽기 스터디 — 오늘 탭 */
-export default function ReadingToday({ viewer, members, bookId, onBook, refresh, toast, onEditAssign }: Props) {
+export default function ReadingToday({ viewer, members, bookId, onBook, refresh, toast, onEditAssign, onGoWords }: Props) {
   const books = loadReadingBooks()
   const book: ReadingBook = books.find((b) => b.id === bookId) ?? books[0]
   const assign = assignOf(today(), book.id)
@@ -44,15 +46,24 @@ export default function ReadingToday({ viewer, members, bookId, onBook, refresh,
       </div>
 
       {!assign ? (
+        /* 빈 화면에서 할 일을 하나는 주어야 한다. 올릴 수 있는 사람에게는
+           올리는 길을, 나머지에게는 지금 할 수 있는 공부를. 예전에는
+           "방장이라면 방장 모드를 켜 주세요" 라고만 적어 두었는데, 멤버에게는
+           할 수도 없는 일을 시키는 말이라 막다른 길이었다 */
         <div className="empty-day">
           <p className="empty-head">오늘 본문이 아직 안 올라왔어요</p>
           <p className="empty-sub">{book.subtitle}</p>
           {canManageAssignments(viewer) ? (
             <button type="button" className="btn primary big" onClick={onEditAssign}>
-              오늘 과제 올리기
+              본문 올리기
             </button>
           ) : (
-            <p className="hint">방장이라면 오른쪽 위 프로필에서 방장 모드를 켜 주세요.</p>
+            <>
+              <button type="button" className="btn primary big" onClick={onGoWords}>
+                오늘 단어 먼저 공부하기
+              </button>
+              <p className="hint">본문이 올라오면 여기 바로 떠요.</p>
+            </>
           )}
         </div>
       ) : (

@@ -1,0 +1,307 @@
+import { useMemo, useState } from 'react'
+import type { StudyItem, Unit } from '../../types'
+import type { AppState } from '../../lib/storage'
+import { today } from '../../lib/storage'
+import type { QuizRequest } from '../../lib/quiz'
+import type { Member } from '../../lib/auth'
+import { canManageAssignments } from '../../lib/auth'
+import { dropItemId, streakOf, todayDrop, type DropWord } from '../../lib/study'
+import { TEN, WHY_LABEL, todayTen, whyOf } from '../../lib/today'
+import { doneCount, doneIds, toggleDone } from '../../lib/done'
+import { noteOf } from '../../lib/notes'
+import CheckInPanel from '../feed/CheckInPanel'
+import MateFeed from '../feed/MateFeed'
+import LearnScreen from '../word/LearnScreen'
+import WordSheet, { type SheetItem } from '../word/WordSheet'
+import WriteDrill from '../learn/WriteDrill'
+import TonedText, { type Hint } from '../reading/TonedText'
+import HintToggle from '../reading/HintToggle'
+
+interface Props {
+  viewer: { id: string; admin: boolean; name: string }
+  members: Member[]
+  books: Unit[]
+  roomName: string
+  state: AppState
+  roomId: string
+  nameOf?: (memberId: string) => string
+  refresh: () => void
+  toast: (m: string) => void
+  onEditDrop: () => void
+  onDropQuiz: (words: DropWord[]) => void
+  onQuiz: (req: QuizRequest) => void
+}
+
+const CHECK = (
+  <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M2 6.3 4.6 8.9 10 3.2" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+/**
+ * `오늘 단어` 탭 하나에 오늘 할 일을 다 모은다.
+ *
+ *   1 방장이 올린 단어   있을 때만. 없으면 그 자리는 아예 없다
+ *   2 오늘 볼 10개      복습 만기 → 담은 것 → 새 단어
+ *   3 하단 고정 바       퀴즈 / 쓰기
+ *   4 인증과 친구 피드
+ *
+ * 탭을 셋에서 둘로 줄인 이유: `오늘 10개` 와 `단어` 를 나눠 두면, 방장이 아직
+ * 안 올린 날에는 탭 하나가 통째로 빈 화면이 된다. 빈 탭은 "오늘은 할 게 없나"
+ * 로 읽힌다. 합쳐 두면 올라온 날은 위에 한 덩이가 더 붙을 뿐이다.
+ */
+export default function TodayWords({
+  viewer,
+  members,
+  books,
+  roomName,
+  state,
+  roomId,
+  nameOf,
+  refresh,
+  toast,
+  onEditDrop,
+  onDropQuiz,
+  onQuiz,
+}: Props) {
+  const [hint, setHint] = useState<Hint>('pinyin')
+  const [picked, setPicked] = useState<SheetItem | null>(null)
+  const [writing, setWriting] = useState<string | null>(null)
+  const [learning, setLearning] = useState(false)
+  // 체크는 localStorage 에 있어서 리액트가 변화를 모른다. 셀 때마다 다시 읽는다
+  const [tick, setTick] = useState(0)
+
+  const drop = todayDrop()
+  const userId = viewer.id
+
+  const ten = useMemo(
+    () => todayTen(books, state, roomId, userId, TEN),
+    [books, state, roomId, userId]
+  )
+
+  // tick 은 localStorage 가 바뀌었다는 신호다. eslint 는 외부 저장소를 모르므로
+  // "쓸데없는 의존성"이라고 하지만, 이게 없으면 체크해도 화면이 안 바뀐다.
+  /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  const checked = useMemo(() => new Set(doneIds(roomId, userId)), [roomId, userId, tick])
+  const done = doneCount(roomId, userId, ten.map((i) => i.id))
+  const allDone = ten.length > 0 && done >= ten.length
+
+  function check(id: string) {
+    toggleDone(roomId, userId, id)
+    setTick((n) => n + 1)
+  }
+
+  if (learning && drop) {
+    return (
+      <LearnScreen
+        words={drop.words}
+        onExit={() => {
+          setLearning(false)
+          refresh()
+        }}
+      />
+    )
+  }
+
+  const scope = { lang: 'zh', bookId: ten[0]?.bookId }
+  const dropDone = drop
+    ? drop.words.filter((w) => (state.srs[dropItemId(w)]?.level ?? 0) > 0).length
+    : 0
+
+  return (
+    <div className={`view pad ${ten.length > 0 ? 'has-dock' : ''}`}>
+      <div className="datehead">
+        <span className="dnum">{new Date().getDate()}</span>
+        <span className="dmeta">
+          <b>{roomName}</b>
+          <span>{streakOf(userId) > 0 ? `${streakOf(userId)}일째 쓰는 중` : '오늘 시작해요'}</span>
+        </span>
+      </div>
+
+      {/* ── 1. 방장이 올린 단어 ── 없는 날은 이 덩이가 통째로 없다 */}
+      {drop ? (
+        <section className="card">
+          <div className="card-head">
+            <h2>{drop.title ?? '방장이 올린 오늘 단어'}</h2>
+            <span className="count-chip">
+              {dropDone}/{drop.words.length}
+            </span>
+          </div>
+          <ul className="wlist tight">
+            {drop.words.map((w) => {
+              const lvl = state.srs[dropItemId(w)]?.level ?? 0
+              return (
+                <li key={w.id}>
+                  <button type="button" className={`wcard ${lvl > 0 ? 'done' : ''}`} onClick={() => setLearning(true)}>
+                    <span className="hz">{w.text}</span>
+                    <span className="mid">
+                      <span className="py">{w.reading}</span>
+                      <span className="ko">{w.meaning}</span>
+                    </span>
+                    <span className={`ring ${lvl > 0 ? 'done' : ''}`}>{lvl > 0 && CHECK}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="drop-actions">
+            <button type="button" className="btn primary wide" onClick={() => setLearning(true)}>
+              {dropDone >= drop.words.length ? '다시 한 바퀴' : `${drop.words.length}개 외우러 가기`}
+            </button>
+            <button type="button" className="btn ghost wide" onClick={() => onDropQuiz(drop.words)}>
+              이 단어로 퀴즈
+            </button>
+          </div>
+          {canManageAssignments(viewer) && (
+            <button type="button" className="linkish small" onClick={onEditDrop}>
+              고치기
+            </button>
+          )}
+        </section>
+      ) : (
+        canManageAssignments(viewer) && (
+          <section className="card">
+            <p className="hint">오늘 단어를 아직 안 올리셨어요.</p>
+            <button type="button" className="btn ghost wide" onClick={onEditDrop}>
+              오늘 단어 올리기
+            </button>
+          </section>
+        )
+      )}
+
+      {/* ── 2. 오늘 볼 10개 ── */}
+      {books.length === 0 ? (
+        <section className="card">
+          <h2>오늘 볼 단어</h2>
+          <p className="hint">이 방에 아직 책이 없어요. 방 설정에서 책을 골라 주세요.</p>
+        </section>
+      ) : ten.length === 0 ? (
+        <section className="card">
+          <h2>오늘 볼 단어</h2>
+          <p className="hint">오늘 복습할 게 없어요. 교재에서 새 과를 열어 보세요.</p>
+        </section>
+      ) : (
+        <section className="card">
+          <div className="card-head">
+            <h2>오늘 볼 단어</h2>
+            <span className={`count-chip ${allDone ? 'full' : ''}`}>
+              {done}/{ten.length} 완료
+            </span>
+          </div>
+
+          <div
+            className="prog"
+            role="progressbar"
+            aria-valuenow={done}
+            aria-valuemin={0}
+            aria-valuemax={ten.length}
+            aria-label="오늘 진행률"
+          >
+            <div className="prog-fill" style={{ width: `${(done / ten.length) * 100}%` }} />
+          </div>
+
+          {allDone && (
+            <p className="prog-done">오늘 치를 다 봤어요. 퀴즈로 확인해 볼까요?</p>
+          )}
+
+          <HintToggle value={hint} onChange={setHint} />
+
+          <ol className="ten-list">
+            {ten.map((item) => {
+              const why = whyOf(item, state, roomId, userId)
+              const mark = noteOf(roomId, userId, item.id).mark
+              const on = checked.has(item.id)
+              return (
+                <li key={item.id} className={`ten-row mark-${mark} ${on ? 'checked' : ''}`}>
+                  <button
+                    type="button"
+                    className="ten-hit"
+                    aria-label={`${item.text} 자세히 보기`}
+                    onClick={() => setPicked(toSheet(item))}
+                  />
+                  <span className={`why why-${why}`}>{WHY_LABEL[why]}</span>
+                  <span className="ten-text">
+                    <TonedText
+                      text={item.text}
+                      reading={item.reading}
+                      hint={hint}
+                      readingClass="ten-reading"
+                      textClass="ten-hanzi"
+                    />
+                  </span>
+                  <span className="ten-mean">{item.meaning}</span>
+                  {/* 체크는 줄 덮개(.ten-hit) 위에 따로 올린다 — 카드 열기와 섞이면
+                      체크하려다 시트가 뜬다 */}
+                  <button
+                    type="button"
+                    className={`ten-check ${on ? 'on' : ''}`}
+                    aria-pressed={on}
+                    aria-label={`${item.text} ${on ? '완료 해제' : '완료'}`}
+                    onClick={() => check(item.id)}
+                  >
+                    {CHECK}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      )}
+
+      <CheckInPanel
+        memberId={userId}
+        memberName={viewer.name}
+        kind="word"
+        refId={today()}
+        what={`단어 ${ten.length}개`}
+        onChange={refresh}
+        toast={toast}
+      />
+      <MateFeed viewer={viewer} members={members} kind="word" refId={today()} onChange={refresh} toast={toast} />
+
+      {/* ── 3. 하단 고정 바 ── 목록이 길어 아래까지 내려가도 늘 손에 닿는다 */}
+      {ten.length > 0 && (
+        <div className={`dock ${allDone ? 'ready' : ''}`}>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() =>
+              onQuiz({
+                scope: { type: 'review' },
+                count: ten.length,
+                kinds: ['pick', 'match', 'listen', 'type'],
+                useSrsWeight: true,
+              })
+            }
+          >
+            {allDone ? `${ten.length}개 퀴즈 →` : `이 ${ten.length}개로 퀴즈`}
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setWriting(ten.map((i) => i.text).join(''))}
+          >
+            쓰기 연습
+          </button>
+        </div>
+      )}
+
+      {picked && (
+        <WordSheet
+          item={picked}
+          scope={scope}
+          roomId={roomId}
+          userId={userId}
+          nameOf={nameOf}
+          onWrite={setWriting}
+          onClose={() => setPicked(null)}
+        />
+      )}
+      {writing && <WriteDrill text={writing} onClose={() => setWriting(null)} />}
+    </div>
+  )
+}
+
+function toSheet(i: StudyItem): SheetItem {
+  return { id: i.id, text: i.text, reading: i.reading, meaning: i.meaning, audio: i.audio }
+}

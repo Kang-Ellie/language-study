@@ -25,7 +25,10 @@ export default function NewRoomModal({ library, onCreate, onClose }: Props) {
 
   return (
     <div className="sheet-wrap" role="dialog" aria-label="새 스터디 방">
-      <button type="button" className="sheet-scrim" aria-label="닫기" onClick={onClose} />
+      {/* 바깥을 눌러도 닫히지만 보조기기에는 읽히지 않는다 — 읽히면 `닫기`
+              버튼이 두 개가 되고, 둘 중 뭐가 뭔지 알 길이 없다. 진짜 닫기
+              버튼은 아래 손잡이 하나다 */}
+          <div className="sheet-scrim" aria-hidden="true" onClick={onClose} />
       <div className="sheet">
         <button type="button" className="sheet-grip" aria-label="닫기" onClick={onClose} />
         <h2 className="sheet-h2">새 스터디 방</h2>
