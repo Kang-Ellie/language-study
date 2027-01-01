@@ -19,7 +19,7 @@ function useStoredUrl(file: string | undefined, kind: 'audio' | 'image'): string
       setUrl(null)
       return
     }
-    // 서버 경로(`<user_id>/<파일명>`)는 IndexedDB 에 없다. 남이 올린 녹음은
+    // 서버 경로(`<profile.id>/<파일명>`)는 IndexedDB 에 없다. 남이 올린 녹음은
     // 내 기기에 있을 수가 없으므로, 슬래시가 있으면 서명 주소를 받아 쓴다
     if (file.includes('/')) {
       if (!backend) return

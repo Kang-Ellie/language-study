@@ -4,7 +4,7 @@
 // 지금까지 blob 은 IndexedDB 에만 있었다. 내 폰에서 녹음한 건 내 폰에서만
 // 들렸다. 셋이 서로 인증을 확인하는 게 이 앱의 절반인데 그게 안 됐다.
 //
-// 규칙은 버킷 정책이 정한다 (0002): 쓰는 건 `<내 user_id>/…` 아래에만,
+// 규칙은 버킷 정책이 정한다 (0002·0003): 쓰는 건 `<내 profile.id>/…` 아래에만,
 // 읽는 건 명단에 있는 사람 누구나. 그래서 경로 첫 칸이 곧 권한이다.
 //
 // 버킷은 비공개다. 공개 URL 이 없으므로 들을 때마다 짧게 서명한 주소를
@@ -13,12 +13,15 @@
 
 import type { RemoteBackend } from './client'
 
-/** 올릴 경로. 파일명은 쓰던 이름 그대로 — user_id 아래라 사람끼리 안 부딪친다 */
+/**
+ * 올릴 경로. 파일명은 쓰던 이름 그대로 — 제 신분 폴더 아래라 사람끼리
+ * 안 부딪친다. userId 는 profile.id 다 (버킷 정책이 app.me() 와 맞춰 본다).
+ */
 export function mediaPath(userId: string, file: string): string {
   return `${userId}/${file}`
 }
 
-/** 경로에서 올린 사람 — `<user_id>/<파일명>` */
+/** 경로에서 올린 사람 — `<profile.id>/<파일명>` */
 export function ownerOfPath(path: string): string {
   return path.split('/')[0] ?? ''
 }

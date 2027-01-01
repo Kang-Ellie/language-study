@@ -11,6 +11,7 @@ import type { RemoteBackend } from './client'
 
 export interface BookOwner {
   bookId: string
+  /** profile.id — 로그인 수단(auth_user_id)이 아니라 영구 신분이다 */
   userId: string
 }
 
@@ -92,19 +93,19 @@ export async function fetchAssigns(be: RemoteBackend): Promise<WeekAssign[]> {
 }
 
 export async function fetchOwners(be: RemoteBackend): Promise<BookOwner[]> {
-  const rows = await be.where<{ book_id: string; user_id: string }>(
+  const rows = await be.where<{ book_id: string; profile_id: string }>(
     'book_owner',
-    'book_id,user_id'
+    'book_id,profile_id'
   )
-  return rows.map((r) => ({ bookId: r.book_id, userId: r.user_id }))
+  return rows.map((r) => ({ bookId: r.book_id, userId: r.profile_id }))
 }
 
 export async function setOwner(be: RemoteBackend, bookId: string, userId: string) {
-  await be.upsert('book_owner', [{ book_id: bookId, user_id: userId }], 'book_id,user_id')
+  await be.upsert('book_owner', [{ book_id: bookId, profile_id: userId }], 'book_id,profile_id')
 }
 
 export async function dropOwner(be: RemoteBackend, bookId: string, userId: string) {
-  await be.remove('book_owner', { book_id: bookId, user_id: userId })
+  await be.remove('book_owner', { book_id: bookId, profile_id: userId })
 }
 
 export interface SaveAssign {

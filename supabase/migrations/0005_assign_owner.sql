@@ -17,18 +17,27 @@
 --
 -- 교재(book)와 인증(study_log)은 0001 에 이미 있다. 여기서는 study_log 에
 -- assign 을 가리키는 칸만 더한다.
+--
+-- ── 신분에 대하여 ────────────────────────────────────────────────────────
+-- 0003 이 신분을 뒤집었다. `profile.user_id` 는 더 이상 없고, 영구 신분은
+-- `profile.id`, 로그인 수단은 `profile.auth_user_id` 다. 그래서 여기서도
+--   · 외래키는 `public.profile (id)` 를 가리킨다
+--   · 사람을 담는 칸은 `profile_id` 라고 부른다 (0003 이 study_log 에서
+--     user_id → profile_id 로 바꾼 것과 같은 이름)
+--   · 지금 사람은 `auth.uid()` 가 아니라 `app.me()` 로 찾는다 —
+--     auth.uid() 는 로그인 수단이지 신분이 아니다. 폰을 바꾸면 달라진다
 -- ─────────────────────────────────────────────────────────────────────────
 
 -- ── 책별 담당자 ───────────────────────────────────────────────────────────
 
 create table if not exists public.book_owner (
   book_id    text not null,
-  user_id    uuid not null references public.profile (user_id) on delete cascade,
+  profile_id uuid not null references public.profile (id) on delete cascade,
   created_at timestamptz not null default now(),
-  primary key (book_id, user_id)
+  primary key (book_id, profile_id)
 );
 
-create index if not exists book_owner_user_idx on public.book_owner (user_id);
+create index if not exists book_owner_profile_idx on public.book_owner (profile_id);
 
 comment on table public.book_owner is
   '책마다 이번 주 자료를 올릴 수 있는 사람. 방 전체 권한과 별개다.';
@@ -44,7 +53,7 @@ set search_path = public, app, pg_temp
 as $$
   select app.is_admin() or exists (
     select 1 from public.book_owner o
-    where o.book_id = p_book_id and o.user_id = auth.uid()
+    where o.book_id = p_book_id and o.profile_id = app.me()
   );
 $$;
 
@@ -64,11 +73,12 @@ create table if not exists public.assign (
   passage       text,          -- 본문 (선택). 있으면 선생님 녹음 없이도 기계 발음이 된다
   passage_reading     text,
   passage_translation text,
-  -- Storage 경로. 버킷 안 경로는 `<user_id>/<파일명>`.
+  -- Storage 경로. 버킷 안 경로는 `<profile.id>/<파일명>` — 0003 의 버킷 정책이
+  -- 첫 칸을 app.me() 와 맞춰 본다.
   image_paths   text[] not null default '{}',
   teacher_audio text,
   published_at  timestamptz,   -- null 이면 초안. 넣다 만 것이 멤버에게 보이면 안 된다
-  created_by    uuid references public.profile (user_id) on delete set null,
+  created_by    uuid references public.profile (id) on delete set null,
   deleted_at    timestamptz,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
@@ -120,13 +130,13 @@ create policy assign_read on public.assign
   using (
     app.is_member()
     and deleted_at is null
-    and (published_at is not null or created_by = auth.uid() or app.is_admin())
+    and (published_at is not null or created_by = app.me() or app.is_admin())
   );
 
 drop policy if exists assign_write on public.assign;
 create policy assign_write on public.assign
   for insert to authenticated
-  with check (app.owns_book(book_id) and created_by = auth.uid());
+  with check (app.owns_book(book_id) and created_by = app.me());
 
 -- 고치는 것도 그 책 담당자만. 남의 스터디 주차를 건드릴 수 없다.
 drop policy if exists assign_update on public.assign;
@@ -141,7 +151,7 @@ create policy assign_delete on public.assign
 
 -- ── 교재 쓰기 권한을 담당자에게도 ────────────────────────────────────────
 --
--- 0001 의 book_write/book_update 는 관리자만이었다. 담당자가 자기 책에 본문을
+-- 0003 의 book_write/book_update 는 관리자만이었다. 담당자가 자기 책에 본문을
 -- 넣을 수 있어야 주간 업로드가 실제로 굴러간다.
 
 drop policy if exists book_write on public.book;
@@ -158,9 +168,5 @@ create policy book_update on public.book
 
 -- ── 권한 ──────────────────────────────────────────────────────────────────
 
-grant select on public.book_owner to authenticated;
-grant insert, delete on public.book_owner to authenticated;
-
-grant select on public.assign to authenticated;
-grant insert, update on public.assign to authenticated;
-grant delete on public.assign to authenticated;
+grant select, insert, delete on public.book_owner to authenticated;
+grant select, insert, update, delete on public.assign to authenticated;

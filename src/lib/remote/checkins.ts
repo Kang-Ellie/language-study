@@ -31,12 +31,13 @@ export interface RemoteCheckIn {
   assignId?: string
 }
 
+// 0003 이 study_log.user_id 를 profile_id 로 바꿨다. 영구 신분은 profile.id 다
 const COLS =
-  'local_id,user_id,date,kind,writing,audio_paths,image_paths,assign_id,chapter_id,drop_date'
+  'local_id,profile_id,date,kind,writing,audio_paths,image_paths,assign_id,chapter_id,drop_date'
 
 interface LogRow {
   local_id: string | null
-  user_id: string
+  profile_id: string
   date: string
   kind: string
   writing: string | null
@@ -49,7 +50,7 @@ export async function fetchCheckIns(be: RemoteBackend): Promise<RemoteCheckIn[]>
   const rows = await be.where<LogRow>('study_log', COLS)
   return rows.map((r) => ({
     localId: r.local_id ?? '',
-    userId: r.user_id,
+    userId: r.profile_id,
     date: r.date,
     kind: r.kind === 'speaking' ? 'speaking' : 'vocab',
     writing: r.writing ?? undefined,
@@ -63,7 +64,7 @@ export async function fetchCheckIns(be: RemoteBackend): Promise<RemoteCheckIn[]>
  * 내 인증 하나를 서버로. blob 은 Storage, 나머지는 테이블.
  *
  * `local_id` 로 덮어쓴다 — 녹음을 하나 더 올릴 때마다 새 행이 생기면
- * 피드에 같은 사람이 열 번 뜬다. unique (user_id, local_id) 가 서버에
+ * 피드에 같은 사람이 열 번 뜬다. unique (profile_id, local_id) 가 서버에
  * 걸려 있어서 같은 인증은 늘 한 행이다.
  *
  * 이미 서버에 있는 경로(`userId/…` 꼴)는 다시 올리지 않는다. 매번 전부
@@ -99,7 +100,7 @@ export async function pushCheckIn(
     'study_log',
     [
       {
-        user_id: userId,
+        profile_id: userId,
         local_id: c.id,
         date: c.date,
         kind: serverKind(c.kind),
@@ -109,7 +110,7 @@ export async function pushCheckIn(
         assign_id: assignId ?? null,
       },
     ],
-    'user_id,local_id'
+    'profile_id,local_id'
   )
 
   return { audioPaths, imagePaths }
